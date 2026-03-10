@@ -135,7 +135,7 @@
       "Implement startNewGame() to reset with fresh egg",
       "Write unit tests for ViewModel state transitions"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "010-main-activity",
