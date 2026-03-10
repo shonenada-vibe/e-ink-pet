@@ -179,7 +179,7 @@
       "Each bar is rendered as filled pixel blocks (e.g., 10 blocks, filled proportionally)",
       "Tapping anywhere returns to main screen"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "013-play-interaction",
