@@ -151,7 +151,7 @@
       "Save pet state in onPause()",
       "Verify the app launches and shows the egg sprite on a white background"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "011-feed-screen",
