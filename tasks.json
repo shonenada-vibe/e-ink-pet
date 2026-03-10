@@ -119,7 +119,7 @@
       "Call invalidate() only when game state changes (via a setState method)",
       "Override onTouchEvent to detect taps on menu icons"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "009-game-viewmodel",
