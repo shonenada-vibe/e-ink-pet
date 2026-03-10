@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
         gameView.onFoodSelected = { food ->
             viewModel.feed(food)
             gameView.setScreen(GameScreen.MAIN)
+            gameView.showEatingAnimation()
         }
 
         // Handle new game from death screen

@@ -165,7 +165,7 @@
       "Pet briefly shows eating animation (swap to eating sprite for 2 seconds)",
       "Tapping outside or a back button cancels and returns to main screen"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "012-status-screen",

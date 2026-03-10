@@ -1,0 +1,295 @@
+package com.shonenada.pet.view
+
+import android.content.Context
+import android.graphics.Canvas
+import android.util.AttributeSet
+import android.view.MotionEvent
+import android.view.View
+import com.shonenada.pet.model.FoodItem
+import com.shonenada.pet.model.Pet
+import com.shonenada.pet.model.PetMood
+import com.shonenada.pet.renderer.PixelRenderer
+import com.shonenada.pet.renderer.SpriteData
+
+/**
+ * Custom View that renders the entire game using Canvas.
+ * Optimized for e-ink: only redraws on state change, pure black and white.
+ */
+class PetGameView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
+
+    private val renderer = PixelRenderer()
+
+    private var pet: Pet? = null
+    private var currentScreen: GameScreen = GameScreen.MAIN
+    private var isEating: Boolean = false
+
+    fun currentScreen(): GameScreen = currentScreen
+
+    // Callback for menu actions
+    var onMenuAction: ((MenuAction) -> Unit)? = null
+    var onFoodSelected: ((FoodItem) -> Unit)? = null
+    var onNewGame: (() -> Unit)? = null
+
+    // Layout constants computed in onSizeChanged
+    private var pixelSize: Float = 0f
+    private var gridWidth: Int = 64
+    private var menuIconSize: Float = 0f
+    private var menuY: Float = 0f
+
+    // Screen padding to keep content away from edges (e-ink safe area)
+    private var padLeft: Float = 0f
+    private var padTop: Float = 0f
+    private var padRight: Float = 0f
+    private var padBottom: Float = 0f
+    private var contentWidth: Float = 0f
+    private var contentHeight: Float = 0f
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // Reserve ~4% of each edge as safe padding for e-ink displays
+        padLeft = w * 0.04f
+        padTop = h * 0.03f
+        padRight = w * 0.04f
+        padBottom = h * 0.03f
+        contentWidth = w - padLeft - padRight
+        contentHeight = h - padTop - padBottom
+
+        pixelSize = contentWidth / gridWidth
+        menuIconSize = contentWidth / 6f
+        menuY = h - padBottom - menuIconSize - pixelSize * 4
+    }
+
+    fun setState(pet: Pet, screen: GameScreen = currentScreen) {
+        this.pet = pet
+        this.currentScreen = screen
+        invalidate() // Trigger redraw
+    }
+
+    fun setScreen(screen: GameScreen) {
+        this.currentScreen = screen
+        invalidate()
+    }
+
+    fun showEatingAnimation() {
+        isEating = true
+        invalidate()
+        postDelayed({
+            isEating = false
+            invalidate()
+        }, 2000)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        renderer.clearScreen(canvas)
+
+        val pet = this.pet ?: return
+
+        when (currentScreen) {
+            GameScreen.MAIN -> drawMainScreen(canvas, pet)
+            GameScreen.FEED_SELECT -> drawFeedScreen(canvas)
+            GameScreen.STATUS -> drawStatusScreen(canvas, pet)
+            GameScreen.DEATH -> drawDeathScreen(canvas, pet)
+            GameScreen.PLAYING -> drawMainScreen(canvas, pet) // TODO: mini-game
+            GameScreen.SETTINGS -> drawMainScreen(canvas, pet) // TODO: settings
+        }
+    }
+
+    private fun drawMainScreen(canvas: Canvas, pet: Pet) {
+        // Draw status indicators at top
+        drawStatusBar(canvas, pet)
+
+        // Draw pet sprite centered
+        val sprite = SpriteData.getPetSprite(pet.stage)
+        val spriteWidth = sprite[0].size * pixelSize
+        val spriteHeight = sprite.size * pixelSize
+        val petX = (width - spriteWidth) / 2f
+        val petY = (height - spriteHeight) / 2f - pixelSize * 4
+        renderer.drawSprite(canvas, sprite, petX, petY, pixelSize)
+
+        // Draw mood/action overlay
+        if (isEating) {
+            renderer.drawSprite(
+                canvas, SpriteData.EATING_OVERLAY,
+                petX + spriteWidth + pixelSize,
+                petY + spriteHeight - pixelSize * 8,
+                pixelSize
+            )
+        } else if (pet.mood == PetMood.SLEEPING) {
+            renderer.drawSprite(
+                canvas, SpriteData.SLEEP_ZZZ,
+                petX + spriteWidth + pixelSize,
+                petY - pixelSize * 4,
+                pixelSize
+            )
+        }
+
+        // Draw poop if cleanliness is low
+        if (pet.stats.cleanliness < 50) {
+            val poopCount = (50 - pet.stats.cleanliness) / 15 + 1
+            for (i in 0 until poopCount.coerceAtMost(3)) {
+                val poopX = petX + spriteWidth + pixelSize * (i * 10 - 5)
+                val poopY = petY + spriteHeight - pixelSize * 2
+                renderer.drawSprite(canvas, SpriteData.POOP, poopX, poopY, pixelSize)
+            }
+        }
+
+        // Draw menu bar at bottom
+        drawMenuBar(canvas)
+    }
+
+    private fun drawStatusBar(canvas: Canvas, pet: Pet) {
+        val barY = padTop + pixelSize * 2
+        val barHeight = pixelSize * 3
+        val colWidth = contentWidth / 4f
+        val barWidth = colWidth - pixelSize * 2
+        val labels = listOf("HUN", "HAP", "CLN", "ENG")
+        val values = listOf(pet.stats.hunger, pet.stats.happiness, pet.stats.cleanliness, pet.stats.energy)
+
+        for (i in 0 until 4) {
+            val x = padLeft + pixelSize + i * colWidth
+            renderer.drawText(canvas, labels[i], x, barY, pixelSize * 2.5f)
+            renderer.drawStatBar(
+                canvas, values[i], x, barY + pixelSize * 1,
+                totalBlocks = 5,
+                blockWidth = barWidth / 6f,
+                blockHeight = barHeight,
+                gap = pixelSize * 0.5f
+            )
+        }
+    }
+
+    private fun drawMenuBar(canvas: Canvas) {
+        val icons = listOf(
+            SpriteData.ICON_FEED,
+            SpriteData.ICON_PLAY,
+            SpriteData.ICON_CLEAN,
+            SpriteData.ICON_SLEEP,
+            SpriteData.ICON_STATUS,
+            SpriteData.ICON_SETTINGS
+        )
+        val labels = listOf("Feed", "Play", "Clean", "Sleep", "Info", "Set")
+        val iconPixelSize = menuIconSize / 14f
+
+        for (i in icons.indices) {
+            val x = padLeft + i * menuIconSize + (menuIconSize - icons[i][0].size * iconPixelSize) / 2f
+            renderer.drawSprite(canvas, icons[i], x, menuY, iconPixelSize)
+            renderer.drawText(
+                canvas, labels[i],
+                padLeft + i * menuIconSize + (menuIconSize - labels[i].length * pixelSize * 1.2f) / 2f,
+                menuY + icons[i].size * iconPixelSize + pixelSize * 3,
+                pixelSize * 2f
+            )
+        }
+    }
+
+    private fun drawFeedScreen(canvas: Canvas) {
+        renderer.drawText(canvas, "SELECT FOOD", padLeft + pixelSize * 8, padTop + pixelSize * 6, pixelSize * 3)
+
+        val foods = FoodItem.entries
+        for (i in foods.indices) {
+            val y = padTop + pixelSize * 14 + i * pixelSize * 12
+            val food = foods[i]
+            renderer.drawSprite(canvas, SpriteData.ICON_FEED, padLeft + pixelSize * 4, y, pixelSize)
+            renderer.drawText(canvas, food.displayName, padLeft + pixelSize * 22, y + pixelSize * 5, pixelSize * 3)
+            renderer.drawText(canvas, "+${food.hungerRestore} HUN  +${food.happinessBonus} HAP", padLeft + pixelSize * 22, y + pixelSize * 9, pixelSize * 2)
+        }
+
+        renderer.drawText(canvas, "TAP TO SELECT / TAP OUTSIDE TO CANCEL", padLeft + pixelSize * 2, height - padBottom - pixelSize * 2, pixelSize * 1.8f)
+    }
+
+    private fun drawStatusScreen(canvas: Canvas, pet: Pet) {
+        val startY = padTop + pixelSize * 8
+        val lineHeight = pixelSize * 8
+        val leftX = padLeft + pixelSize * 4
+
+        renderer.drawText(canvas, "= STATUS =", padLeft + pixelSize * 10, startY, pixelSize * 3.5f)
+
+        renderer.drawText(canvas, "Name: ${pet.name}", leftX, startY + lineHeight, pixelSize * 3)
+        renderer.drawText(canvas, "Stage: ${pet.stage.name}", leftX, startY + lineHeight * 2, pixelSize * 3)
+        renderer.drawText(canvas, "Mood: ${pet.mood.name}", leftX, startY + lineHeight * 3, pixelSize * 3)
+
+        val ageMs = System.currentTimeMillis() - pet.birthTime
+        val ageHours = ageMs / (1000 * 60 * 60)
+        val ageDays = ageHours / 24
+        val ageText = if (ageDays > 0) "${ageDays}d ${ageHours % 24}h" else "${ageHours}h"
+        renderer.drawText(canvas, "Age: $ageText", leftX, startY + lineHeight * 4, pixelSize * 3)
+
+        // Stat bars
+        val stats = listOf(
+            "Hunger" to pet.stats.hunger,
+            "Happiness" to pet.stats.happiness,
+            "Cleanliness" to pet.stats.cleanliness,
+            "Energy" to pet.stats.energy
+        )
+        for (i in stats.indices) {
+            val y = startY + lineHeight * (5.5f + i * 1.5f)
+            renderer.drawText(canvas, "${stats[i].first}: ${stats[i].second}", leftX, y, pixelSize * 2.5f)
+            renderer.drawStatBar(
+                canvas, stats[i].second,
+                leftX, y + pixelSize * 1.5f,
+                totalBlocks = 10,
+                blockWidth = (contentWidth - pixelSize * 8) / 11f,
+                blockHeight = pixelSize * 3,
+                gap = pixelSize * 0.5f
+            )
+        }
+
+        renderer.drawText(canvas, "TAP ANYWHERE TO RETURN", leftX, height - padBottom - pixelSize * 2, pixelSize * 2)
+    }
+
+    private fun drawDeathScreen(canvas: Canvas, pet: Pet) {
+        val centerX = padLeft + (contentWidth - 16 * pixelSize) / 2f
+        val centerY = padTop + contentHeight / 3f
+
+        renderer.drawSprite(canvas, SpriteData.GRAVESTONE, centerX, centerY, pixelSize)
+
+        renderer.drawText(canvas, "REST IN PEACE", padLeft + contentWidth / 2f - pixelSize * 14, centerY + pixelSize * 20, pixelSize * 3)
+        renderer.drawText(canvas, pet.name, padLeft + contentWidth / 2f - pixelSize * 6, centerY + pixelSize * 25, pixelSize * 3)
+
+        renderer.drawText(canvas, "TAP TO START NEW GAME", padLeft + contentWidth / 2f - pixelSize * 18, height - padBottom - pixelSize * 4, pixelSize * 2.5f)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action != MotionEvent.ACTION_UP) return true
+
+        when (currentScreen) {
+            GameScreen.MAIN -> handleMainTouch(event)
+            GameScreen.FEED_SELECT -> handleFeedTouch(event)
+            GameScreen.STATUS -> setScreen(GameScreen.MAIN)
+            GameScreen.DEATH -> onNewGame?.invoke()
+            GameScreen.PLAYING -> setScreen(GameScreen.MAIN)
+            GameScreen.SETTINGS -> setScreen(GameScreen.MAIN)
+        }
+
+        return true
+    }
+
+    private fun handleMainTouch(event: MotionEvent) {
+        // Check if touch is in menu bar area
+        if (event.y >= menuY) {
+            val touchX = (event.x - padLeft).coerceAtLeast(0f)
+            val index = (touchX / menuIconSize).toInt().coerceIn(0, 5)
+            val action = MenuAction.entries[index]
+            onMenuAction?.invoke(action)
+        }
+    }
+
+    private fun handleFeedTouch(event: MotionEvent) {
+        val foods = FoodItem.entries
+        for (i in foods.indices) {
+            val itemTop = padTop + pixelSize * 14 + i * pixelSize * 12
+            val itemBottom = itemTop + pixelSize * 12
+            if (event.y in itemTop..itemBottom) {
+                onFoodSelected?.invoke(foods[i])
+                return
+            }
+        }
+        // Tapped outside — cancel
+        setScreen(GameScreen.MAIN)
+    }
+}
