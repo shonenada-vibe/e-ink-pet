@@ -70,7 +70,7 @@
       "Implement resetPet() to start a new game with fresh egg",
       "Write unit tests for serialization/deserialization round-trip"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "006-sprite-data",
