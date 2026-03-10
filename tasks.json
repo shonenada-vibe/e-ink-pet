@@ -56,7 +56,7 @@
       "Implement medicine(pet) to cure sickness",
       "Write unit tests for evolution, sickness, and death mechanics"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "005-pet-storage",

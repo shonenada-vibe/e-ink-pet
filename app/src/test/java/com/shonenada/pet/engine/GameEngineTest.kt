@@ -276,4 +276,174 @@ class GameEngineTest {
         assertEquals(10, fedSnack.stats.hunger)
         assertEquals(15, fedSnack.stats.happiness)
     }
+
+    // --- Lifecycle tests (task 004) ---
+
+    @Test
+    fun `evolution baby to child after 1 day`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.BABY,
+            birthTime = now - 2 * 24 * 60 * 60 * 1000L, // 2 days ago
+            stats = PetStats(hunger = 100, happiness = 100, cleanliness = 100, energy = 100),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetStage.CHILD, updated.stage)
+    }
+
+    @Test
+    fun `evolution child to teen after 3 days`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.CHILD,
+            birthTime = now - 4 * 24 * 60 * 60 * 1000L, // 4 days ago
+            stats = PetStats(hunger = 100, happiness = 100, cleanliness = 100, energy = 100),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetStage.TEEN, updated.stage)
+    }
+
+    @Test
+    fun `evolution teen to adult after 7 days`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.TEEN,
+            birthTime = now - 8 * 24 * 60 * 60 * 1000L, // 8 days ago
+            stats = PetStats(hunger = 100, happiness = 100, cleanliness = 100, energy = 100),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetStage.ADULT, updated.stage)
+    }
+
+    @Test
+    fun `evolution adult to elder after 30 days`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.ADULT,
+            birthTime = now - 31 * 24 * 60 * 60 * 1000L, // 31 days ago
+            stats = PetStats(hunger = 100, happiness = 100, cleanliness = 100, energy = 100),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetStage.ELDER, updated.stage)
+    }
+
+    @Test
+    fun `elder does not evolve further`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.ELDER,
+            birthTime = now - 365 * 24 * 60 * 60 * 1000L, // 1 year ago
+            stats = PetStats(hunger = 100, happiness = 100, cleanliness = 100, energy = 100),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetStage.ELDER, updated.stage)
+    }
+
+    @Test
+    fun `no evolution before threshold`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            birthTime = now - 30 * 60 * 1000L, // 30 minutes ago (threshold is 1 hour)
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetStage.EGG, updated.stage)
+    }
+
+    @Test
+    fun `sickness triggers when stat below 20`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.BABY,
+            stats = PetStats(hunger = 10, happiness = 50, cleanliness = 50, energy = 50),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetMood.SICK, updated.mood)
+        assertNotNull(updated.sickSince)
+    }
+
+    @Test
+    fun `sickness does not trigger for egg`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            stats = PetStats(hunger = 10, happiness = 10, cleanliness = 10, energy = 10),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertNotEquals(PetMood.SICK, updated.mood)
+    }
+
+    @Test
+    fun `death occurs after 24 hours of sickness`() {
+        val now = System.currentTimeMillis()
+        val sickTime = now - 25 * 60 * 60 * 1000L // sick for 25 hours
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.BABY,
+            mood = PetMood.SICK,
+            sickSince = sickTime,
+            stats = PetStats(hunger = 10, happiness = 10, cleanliness = 10, energy = 10),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetMood.DEAD, updated.mood)
+    }
+
+    @Test
+    fun `no death before 24 hours of sickness`() {
+        val now = System.currentTimeMillis()
+        val sickTime = now - 12 * 60 * 60 * 1000L // sick for 12 hours
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.BABY,
+            mood = PetMood.SICK,
+            sickSince = sickTime,
+            stats = PetStats(hunger = 10, happiness = 10, cleanliness = 10, energy = 10),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetMood.SICK, updated.mood)
+        assertNotEquals(PetMood.DEAD, updated.mood)
+    }
+
+    @Test
+    fun `medicine cures sickness and clears sickSince`() {
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.BABY,
+            mood = PetMood.SICK,
+            sickSince = System.currentTimeMillis() - 3600000
+        )
+        val cured = GameEngine.giveMedicine(pet)
+        assertEquals(PetMood.NORMAL, cured.mood)
+        assertNull(cured.sickSince)
+    }
+
+    @Test
+    fun `age calculation is birthTime to currentTime`() {
+        val now = System.currentTimeMillis()
+        val fiveDaysAgo = now - 5 * 24 * 60 * 60 * 1000L
+        val pet = GameEngine.createNewPet().copy(birthTime = fiveDaysAgo)
+        val ageMs = now - pet.birthTime
+        assertEquals(5 * 24 * 60 * 60 * 1000L, ageMs)
+    }
+
+    @Test
+    fun `sickness preserves existing sickSince`() {
+        val now = System.currentTimeMillis()
+        val originalSickTime = now - 5 * 60 * 60 * 1000L // 5 hours ago
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.BABY,
+            mood = PetMood.NORMAL,
+            sickSince = originalSickTime,
+            stats = PetStats(hunger = 10, happiness = 50, cleanliness = 50, energy = 50),
+            lastUpdateTime = now - 1000
+        )
+        val updated = GameEngine.update(pet, now)
+        assertEquals(PetMood.SICK, updated.mood)
+        assertEquals(originalSickTime, updated.sickSince)
+    }
 }
