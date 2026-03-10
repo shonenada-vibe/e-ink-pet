@@ -41,7 +41,7 @@
       "Ensure all stats are clamped between 0 and 100",
       "Write unit tests for each stat modification and decay calculation"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "004-game-engine-lifecycle",
