@@ -102,7 +102,7 @@
       "Implement drawStatBar(canvas, value, x, y, width) to render stat as filled pixel blocks",
       "Write a simple test to verify renderer doesn't crash with valid inputs"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "008-game-view",
