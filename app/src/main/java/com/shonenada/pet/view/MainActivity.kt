@@ -34,8 +34,7 @@ class MainActivity : AppCompatActivity() {
             when (action) {
                 MenuAction.FEED -> gameView.setScreen(GameScreen.FEED_SELECT)
                 MenuAction.PLAY -> {
-                    viewModel.play()
-                    gameView.setScreen(GameScreen.MAIN)
+                    gameView.startPlayGame()
                 }
                 MenuAction.CLEAN -> {
                     viewModel.clean()
@@ -59,6 +58,13 @@ class MainActivity : AppCompatActivity() {
             viewModel.feed(food)
             gameView.setScreen(GameScreen.MAIN)
             gameView.showEatingAnimation()
+        }
+
+        // Handle play mini-game result
+        gameView.onPlayResult = { hits, rounds ->
+            // More hits = more happiness: 10 per hit, 5 base for participating
+            val bonus = 5 + hits * 10
+            viewModel.play(bonus)
         }
 
         // Handle new game from death screen

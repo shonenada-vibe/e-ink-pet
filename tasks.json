@@ -193,7 +193,7 @@
       "After 3 rounds, return to main screen",
       "Show happy face overlay on pet after playing"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "014-sleep-mechanic",

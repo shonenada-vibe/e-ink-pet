@@ -36,9 +36,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun play() {
+    fun play(happinessBonus: Int = 20) {
         _pet.value?.let {
-            _pet.value = GameEngine.play(it)
+            _pet.value = GameEngine.play(it, happinessBonus)
             save()
         }
     }
