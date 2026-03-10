@@ -1,0 +1,301 @@
+[
+  {
+    "id": "001-project-scaffold",
+    "category": "setup",
+    "description": "Create Android project scaffold with Gradle Kotlin DSL",
+    "steps": [
+      "Create build.gradle.kts for root project and app module",
+      "Configure Kotlin, Android SDK versions (minSdk=21, targetSdk=34)",
+      "Create AndroidManifest.xml with main activity declaration",
+      "Create the package directory structure: model, viewmodel, view, renderer, engine, storage, util",
+      "Create a blank MainActivity that shows a white screen",
+      "Verify project compiles with ./gradlew assembleDebug"
+    ],
+    "passes": true
+  },
+  {
+    "id": "002-pet-model",
+    "category": "functional",
+    "description": "Define core pet data models and enums",
+    "steps": [
+      "Create PetStage enum: EGG, BABY, CHILD, TEEN, ADULT, ELDER",
+      "Create PetMood enum: HAPPY, NORMAL, SAD, SICK, SLEEPING, DEAD",
+      "Create PetStats data class with hunger, happiness, cleanliness, energy (all Int 0-100)",
+      "Create Pet data class with name, stage, mood, stats, birthTime, lastUpdateTime",
+      "Create FoodItem enum with nutritional values (e.g., RICE, CAKE, SNACK)",
+      "Write unit tests for model creation and default values"
+    ],
+    "passes": true
+  },
+  {
+    "id": "003-game-engine-stats",
+    "category": "functional",
+    "description": "Implement stat decay and stat modification engine",
+    "steps": [
+      "Create GameEngine class with methods to modify pet stats",
+      "Implement feed(pet, food) that increases hunger stat based on food type",
+      "Implement play(pet) that increases happiness",
+      "Implement clean(pet) that restores cleanliness to 100",
+      "Implement sleep(pet) that sets mood to SLEEPING and starts energy recovery",
+      "Implement stat decay: calculate stat decreases based on elapsed real time",
+      "Ensure all stats are clamped between 0 and 100",
+      "Write unit tests for each stat modification and decay calculation"
+    ],
+    "passes": false
+  },
+  {
+    "id": "004-game-engine-lifecycle",
+    "category": "functional",
+    "description": "Implement pet lifecycle and evolution logic",
+    "steps": [
+      "Implement age calculation from birthTime to current time",
+      "Define evolution thresholds: egg->baby (1h), baby->child (1d), child->teen (3d), teen->adult (7d), adult->elder (30d)",
+      "Implement checkEvolution(pet) that returns new stage if threshold is met",
+      "Implement sickness logic: if any stat stays below 20 for extended period, pet gets sick",
+      "Implement death logic: if sick and untreated for extended period, pet dies",
+      "Implement medicine(pet) to cure sickness",
+      "Write unit tests for evolution, sickness, and death mechanics"
+    ],
+    "passes": false
+  },
+  {
+    "id": "005-pet-storage",
+    "category": "functional",
+    "description": "Implement save/load pet state with SharedPreferences",
+    "steps": [
+      "Create PetStorage interface with save(pet) and load(): Pet? methods",
+      "Implement SharedPreferencesPetStorage using Gson for serialization",
+      "Save pet state on every action and on app pause",
+      "Load pet state on app resume and calculate stat decay for elapsed time",
+      "Implement resetPet() to start a new game with fresh egg",
+      "Write unit tests for serialization/deserialization round-trip"
+    ],
+    "passes": false
+  },
+  {
+    "id": "006-sprite-data",
+    "category": "functional",
+    "description": "Define pixel art sprite data as boolean/bit arrays",
+    "steps": [
+      "Create SpriteData object containing all sprite definitions",
+      "Define pet sprites for each stage: egg (simple oval), baby (small blob), child, teen, adult, elder",
+      "Each sprite is a 2D BooleanArray (true=black pixel, false=white pixel)",
+      "Define sprite size as 16x16 pixels for pets",
+      "Define mood overlay sprites: happy face, sad face, sick face, sleep ZZZ",
+      "Define action sprites: food bowl, soap bubble, ball, medicine, gravestone",
+      "Define poop sprite (appears when cleanliness is low)",
+      "Define UI icon sprites for menu bar: feed, play, clean, sleep, status, settings"
+    ],
+    "passes": false
+  },
+  {
+    "id": "007-pixel-renderer",
+    "category": "functional",
+    "description": "Create the pixel art renderer using Android Canvas",
+    "steps": [
+      "Create PixelRenderer class that draws sprites onto a Canvas",
+      "Implement drawSprite(canvas, sprite, x, y, pixelSize) method",
+      "Each logical pixel maps to a pixelSize x pixelSize square on screen",
+      "Use Paint with isAntiAlias=false for sharp pixel edges",
+      "Only use Color.BLACK and Color.WHITE — no other colors",
+      "Implement drawText(canvas, text, x, y) using a pixel font (or simple bitmap chars)",
+      "Implement drawStatBar(canvas, value, x, y, width) to render stat as filled pixel blocks",
+      "Write a simple test to verify renderer doesn't crash with valid inputs"
+    ],
+    "passes": false
+  },
+  {
+    "id": "008-game-view",
+    "category": "functional",
+    "description": "Create the main game custom View with Canvas rendering",
+    "steps": [
+      "Create PetGameView extending View",
+      "Override onDraw(canvas) to render the game screen",
+      "Calculate pixelSize from screen width to fit a 64-wide logical grid",
+      "Draw background as white fill",
+      "Draw pet sprite centered on screen based on current pet stage and mood",
+      "Draw status icons along the top edge (small stat indicators)",
+      "Draw action menu icons along the bottom edge",
+      "Call invalidate() only when game state changes (via a setState method)",
+      "Override onTouchEvent to detect taps on menu icons"
+    ],
+    "passes": false
+  },
+  {
+    "id": "009-game-viewmodel",
+    "category": "functional",
+    "description": "Create GameViewModel to connect engine, storage, and view",
+    "steps": [
+      "Create GameViewModel extending ViewModel",
+      "Expose pet state as LiveData<Pet>",
+      "On init, load pet from storage; if none exists, create new egg",
+      "Implement action methods: feed(), play(), clean(), sleep(), giveMedicine()",
+      "Each action updates pet via GameEngine, saves to storage, and posts new state",
+      "Implement onResume() that recalculates stat decay for elapsed time",
+      "Implement startNewGame() to reset with fresh egg",
+      "Write unit tests for ViewModel state transitions"
+    ],
+    "passes": false
+  },
+  {
+    "id": "010-main-activity",
+    "category": "functional",
+    "description": "Wire up MainActivity with GameView and ViewModel",
+    "steps": [
+      "Set up MainActivity with full-screen layout (no action bar, no status bar)",
+      "Create layout XML with PetGameView filling the screen",
+      "Connect GameViewModel to PetGameView",
+      "Observe ViewModel LiveData and call view.setState() on changes",
+      "Handle touch events from PetGameView and route to ViewModel actions",
+      "Call viewModel.onResume() in Activity onResume()",
+      "Save pet state in onPause()",
+      "Verify the app launches and shows the egg sprite on a white background"
+    ],
+    "passes": false
+  },
+  {
+    "id": "011-feed-screen",
+    "category": "functional",
+    "description": "Implement food selection sub-screen",
+    "steps": [
+      "When user taps Feed icon, switch view to food selection mode",
+      "Display available food items as pixel art icons in a grid",
+      "Show food name and hunger restore value next to each item",
+      "Tapping a food item feeds the pet and returns to main screen",
+      "Pet briefly shows eating animation (swap to eating sprite for 2 seconds)",
+      "Tapping outside or a back button cancels and returns to main screen"
+    ],
+    "passes": false
+  },
+  {
+    "id": "012-status-screen",
+    "category": "functional",
+    "description": "Implement detailed status sub-screen",
+    "steps": [
+      "When user taps Status icon, switch view to status display mode",
+      "Show pet name and current stage as pixel text",
+      "Show age (time since birth) as pixel text",
+      "Show four stat bars: Hunger, Happiness, Cleanliness, Energy",
+      "Each bar is rendered as filled pixel blocks (e.g., 10 blocks, filled proportionally)",
+      "Tapping anywhere returns to main screen"
+    ],
+    "passes": false
+  },
+  {
+    "id": "013-play-interaction",
+    "category": "functional",
+    "description": "Implement simple play mini-interaction",
+    "steps": [
+      "When user taps Play icon, start a simple play sequence",
+      "Show a ball sprite bouncing across screen (3-4 positions, tap to 'catch')",
+      "If player taps the ball, happiness increases more",
+      "If player misses, happiness still increases slightly",
+      "After 3 rounds, return to main screen",
+      "Show happy face overlay on pet after playing"
+    ],
+    "passes": false
+  },
+  {
+    "id": "014-sleep-mechanic",
+    "category": "functional",
+    "description": "Implement sleep and wake mechanic",
+    "steps": [
+      "When user taps Sleep icon, pet enters sleeping state",
+      "Display pet with sleep sprite (eyes closed) and ZZZ overlay",
+      "While sleeping, energy recovers over real time",
+      "Dim the screen by drawing a subtle border pattern (still black/white only)",
+      "Show a 'Wake' button to end sleep early",
+      "Pet auto-wakes when energy reaches 100",
+      "Pet cannot eat or play while sleeping"
+    ],
+    "passes": false
+  },
+  {
+    "id": "015-poop-and-clean",
+    "category": "functional",
+    "description": "Implement poop spawning and cleaning mechanic",
+    "steps": [
+      "When cleanliness drops below 50, show poop sprites on the game screen",
+      "Number of poop sprites increases as cleanliness decreases",
+      "Poop sprites appear at random positions around the pet",
+      "When user taps Clean icon, play cleaning animation (bubbles sprite)",
+      "After cleaning, remove all poop sprites and set cleanliness to 100",
+      "Verify poop sprites reappear as cleanliness decays again"
+    ],
+    "passes": false
+  },
+  {
+    "id": "016-death-and-restart",
+    "category": "functional",
+    "description": "Implement death screen and new game flow",
+    "steps": [
+      "When pet dies, transition to death screen",
+      "Show gravestone pixel art centered on screen",
+      "Display 'Your pet has passed away' as pixel text",
+      "Show pet's name, age at death, and stage reached",
+      "Show 'New Game' button",
+      "Tapping New Game resets all state and starts with a fresh egg",
+      "Verify full lifecycle: egg -> death -> restart -> new egg"
+    ],
+    "passes": false
+  },
+  {
+    "id": "017-eink-optimization",
+    "category": "functional",
+    "description": "Optimize rendering for e-ink displays",
+    "steps": [
+      "Ensure all Paint objects use isAntiAlias = false",
+      "Verify no alpha/transparency is used anywhere in rendering",
+      "Add e-ink refresh mode request via reflection (Onyx/Boox API if available)",
+      "Implement a dirty-region system: only redraw changed areas if possible",
+      "Add a manual full-refresh button in settings (forces complete screen redraw)",
+      "Test that screen updates happen only on user interaction or state change",
+      "Verify no background timers trigger continuous invalidate() calls"
+    ],
+    "passes": false
+  },
+  {
+    "id": "018-settings-screen",
+    "category": "functional",
+    "description": "Implement basic settings screen",
+    "steps": [
+      "When user taps Settings icon, show settings screen",
+      "Option: Pet name (tap to edit with system keyboard)",
+      "Option: Reset game (with confirmation prompt)",
+      "Option: Force screen refresh (for e-ink)",
+      "Option: Enable/disable notifications (placeholder)",
+      "Render all options as pixel-style text with toggle indicators",
+      "Tapping back returns to main screen"
+    ],
+    "passes": false
+  },
+  {
+    "id": "019-notification-system",
+    "category": "functional",
+    "description": "Implement background notifications for pet needs",
+    "steps": [
+      "Use WorkManager to schedule periodic checks (every 2 hours)",
+      "Calculate current pet stats based on last save time",
+      "If any stat is below 30, send a notification: 'Your pet needs attention!'",
+      "Notification includes which stat is low (hunger, happiness, etc.)",
+      "Tapping notification opens the app",
+      "Notifications respect the enable/disable setting",
+      "Write unit test for notification threshold logic"
+    ],
+    "passes": false
+  },
+  {
+    "id": "020-app-icon-and-polish",
+    "category": "functional",
+    "description": "Create app icon and final polish",
+    "steps": [
+      "Create a pixel-art app icon (black and white pet face) as adaptive icon",
+      "Set app name to 'Digital Pet'",
+      "Add a splash/title screen with pixel art logo on first launch",
+      "Ensure smooth transitions between screens (instant swap, no animation)",
+      "Handle edge cases: screen rotation (lock to portrait), back button behavior",
+      "Verify full game flow: install -> title -> new egg -> grow -> feed/play/clean -> evolve"
+    ],
+    "passes": false
+  }
+]
