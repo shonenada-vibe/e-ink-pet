@@ -86,7 +86,7 @@
       "Define poop sprite (appears when cleanliness is low)",
       "Define UI icon sprites for menu bar: feed, play, clean, sleep, status, settings"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "007-pixel-renderer",
