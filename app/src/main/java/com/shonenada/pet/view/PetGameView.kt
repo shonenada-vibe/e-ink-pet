@@ -168,8 +168,44 @@ class PetGameView @JvmOverloads constructor(
             }
         }
 
+        // Draw sleep border pattern and wake prompt when sleeping
+        if (pet.mood == PetMood.SLEEPING) {
+            drawSleepBorder(canvas)
+            renderer.drawText(
+                canvas, "TAP TO WAKE",
+                (width - pixelSize * 24) / 2f,
+                menuY - pixelSize * 4,
+                pixelSize * 3
+            )
+        }
+
         // Draw menu bar at bottom
         drawMenuBar(canvas)
+    }
+
+    private fun drawSleepBorder(canvas: Canvas) {
+        val borderSize = pixelSize * 3
+        // Draw checkerboard border pattern (black/white only)
+        var toggle = true
+        var x = 0f
+        while (x < width) {
+            if (toggle) {
+                canvas.drawRect(x, 0f, x + borderSize, borderSize, renderer.blackPaint)
+                canvas.drawRect(x, height - borderSize, x + borderSize, height.toFloat(), renderer.blackPaint)
+            }
+            toggle = !toggle
+            x += borderSize
+        }
+        toggle = true
+        var y = 0f
+        while (y < height) {
+            if (toggle) {
+                canvas.drawRect(0f, y, borderSize, y + borderSize, renderer.blackPaint)
+                canvas.drawRect(width - borderSize, y, width.toFloat(), y + borderSize, renderer.blackPaint)
+            }
+            toggle = !toggle
+            y += borderSize
+        }
     }
 
     private fun drawStatusBar(canvas: Canvas, pet: Pet) {

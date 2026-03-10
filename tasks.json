@@ -208,7 +208,7 @@
       "Pet auto-wakes when energy reaches 100",
       "Pet cannot eat or play while sleeping"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "015-poop-and-clean",
