@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
                     gameView.startPlayGame()
                 }
                 MenuAction.CLEAN -> {
+                    gameView.showCleaningAnimation()
                     viewModel.clean()
                     gameView.setScreen(GameScreen.MAIN)
                 }

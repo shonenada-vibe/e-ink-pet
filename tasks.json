@@ -222,7 +222,7 @@
       "After cleaning, remove all poop sprites and set cleanliness to 100",
       "Verify poop sprites reappear as cleanliness decays again"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "016-death-and-restart",

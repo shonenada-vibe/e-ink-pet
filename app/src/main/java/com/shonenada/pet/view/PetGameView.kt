@@ -27,6 +27,7 @@ class PetGameView @JvmOverloads constructor(
     private var currentScreen: GameScreen = GameScreen.MAIN
     private var isEating: Boolean = false
     private var showHappy: Boolean = false
+    private var showCleaning: Boolean = false
 
     fun currentScreen(): GameScreen = currentScreen
 
@@ -97,6 +98,15 @@ class PetGameView @JvmOverloads constructor(
         ballY = padTop + pixelSize * 10 + random.nextFloat() * (height * 0.5f)
     }
 
+    fun showCleaningAnimation() {
+        showCleaning = true
+        invalidate()
+        postDelayed({
+            showCleaning = false
+            invalidate()
+        }, 2000)
+    }
+
     fun showEatingAnimation() {
         isEating = true
         invalidate()
@@ -158,12 +168,26 @@ class PetGameView @JvmOverloads constructor(
             )
         }
 
-        // Draw poop if cleanliness is low
-        if (pet.stats.cleanliness < 50) {
-            val poopCount = (50 - pet.stats.cleanliness) / 15 + 1
-            for (i in 0 until poopCount.coerceAtMost(3)) {
-                val poopX = petX + spriteWidth + pixelSize * (i * 10 - 5)
-                val poopY = petY + spriteHeight - pixelSize * 2
+        // Draw cleaning bubbles or poop
+        if (showCleaning) {
+            // Show bubbles around pet
+            val bubblePositions = listOf(
+                petX - pixelSize * 6 to petY + pixelSize * 4,
+                petX + spriteWidth + pixelSize * 2 to petY + pixelSize * 2,
+                petX + pixelSize * 2 to petY + spriteHeight + pixelSize * 2
+            )
+            for ((bx, by) in bubblePositions) {
+                renderer.drawSprite(canvas, SpriteData.ICON_CLEAN, bx, by, pixelSize * 0.8f)
+            }
+        } else if (pet.stats.cleanliness < 50) {
+            // Draw poop at random positions around pet (seeded for stability)
+            val poopCount = ((50 - pet.stats.cleanliness) / 15 + 1).coerceAtMost(3)
+            val poopRandom = java.util.Random(pet.birthTime)
+            for (i in 0 until poopCount) {
+                val offsetX = (poopRandom.nextFloat() - 0.5f) * pixelSize * 30
+                val offsetY = (poopRandom.nextFloat() - 0.3f) * pixelSize * 16
+                val poopX = petX + spriteWidth / 2f + offsetX
+                val poopY = petY + spriteHeight + offsetY
                 renderer.drawSprite(canvas, SpriteData.POOP, poopX, poopY, pixelSize)
             }
         }
