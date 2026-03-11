@@ -37,6 +37,10 @@ class PetGameView @JvmOverloads constructor(
     var onFoodSelected: ((FoodItem) -> Unit)? = null
     var onNewGame: (() -> Unit)? = null
     var onPlayResult: ((hits: Int, rounds: Int) -> Unit)? = null
+    var onSettingsAction: ((SettingsAction) -> Unit)? = null
+
+    // Settings state
+    private var notificationsEnabled: Boolean = true
 
     // Play mini-game state
     private var playRound: Int = 0
@@ -134,7 +138,7 @@ class PetGameView @JvmOverloads constructor(
             GameScreen.STATUS -> drawStatusScreen(canvas, pet)
             GameScreen.DEATH -> drawDeathScreen(canvas, pet)
             GameScreen.PLAYING -> drawPlayScreen(canvas, pet)
-            GameScreen.SETTINGS -> drawMainScreen(canvas, pet) // TODO: settings
+            GameScreen.SETTINGS -> drawSettingsScreen(canvas, pet)
         }
     }
 
@@ -358,6 +362,65 @@ class PetGameView @JvmOverloads constructor(
         renderer.drawText(canvas, "TAP TO START NEW GAME", textX, height - padBottom - pixelSize * 4, pixelSize * 2.5f)
     }
 
+    private val settingsOptions = listOf(
+        "Pet Name" to SettingsAction.EDIT_NAME,
+        "Reset Game" to SettingsAction.RESET_GAME,
+        "Force Refresh" to SettingsAction.FORCE_REFRESH,
+        "Notifications" to SettingsAction.TOGGLE_NOTIFICATIONS,
+        "Back" to SettingsAction.BACK
+    )
+
+    private fun settingsItemY(index: Int): Float =
+        padTop + pixelSize * 14 + index * pixelSize * 10
+
+    private fun drawSettingsScreen(canvas: Canvas, pet: Pet) {
+        renderer.drawText(canvas, "= SETTINGS =", padLeft + pixelSize * 8, padTop + pixelSize * 6, pixelSize * 3.5f)
+
+        for (i in settingsOptions.indices) {
+            val (label, action) = settingsOptions[i]
+            val y = settingsItemY(i)
+            val leftX = padLeft + pixelSize * 4
+
+            // Draw option marker
+            renderer.drawText(canvas, ">", leftX, y + pixelSize * 3, pixelSize * 3)
+
+            // Draw label and value
+            when (action) {
+                SettingsAction.EDIT_NAME -> {
+                    renderer.drawText(canvas, "$label: ${pet.name}", leftX + pixelSize * 4, y + pixelSize * 3, pixelSize * 2.5f)
+                }
+                SettingsAction.TOGGLE_NOTIFICATIONS -> {
+                    val toggle = if (notificationsEnabled) "[ON]" else "[OFF]"
+                    renderer.drawText(canvas, "$label $toggle", leftX + pixelSize * 4, y + pixelSize * 3, pixelSize * 2.5f)
+                }
+                else -> {
+                    renderer.drawText(canvas, label, leftX + pixelSize * 4, y + pixelSize * 3, pixelSize * 2.5f)
+                }
+            }
+        }
+    }
+
+    private fun handleSettingsTouch(event: MotionEvent) {
+        for (i in settingsOptions.indices) {
+            val itemTop = settingsItemY(i)
+            val itemBottom = itemTop + pixelSize * 10
+            if (event.y in itemTop..itemBottom) {
+                val action = settingsOptions[i].second
+                if (action == SettingsAction.BACK) {
+                    setScreen(GameScreen.MAIN)
+                } else if (action == SettingsAction.TOGGLE_NOTIFICATIONS) {
+                    notificationsEnabled = !notificationsEnabled
+                    invalidate()
+                } else if (action == SettingsAction.FORCE_REFRESH) {
+                    forceFullRefresh()
+                } else {
+                    onSettingsAction?.invoke(action)
+                }
+                return
+            }
+        }
+    }
+
     private fun drawPlayScreen(canvas: Canvas, pet: Pet) {
         val totalRounds = 3
         renderer.drawText(
@@ -387,7 +450,7 @@ class PetGameView @JvmOverloads constructor(
             GameScreen.STATUS -> setScreen(GameScreen.MAIN)
             GameScreen.DEATH -> onNewGame?.invoke()
             GameScreen.PLAYING -> handlePlayTouch(event)
-            GameScreen.SETTINGS -> setScreen(GameScreen.MAIN)
+            GameScreen.SETTINGS -> handleSettingsTouch(event)
         }
 
         return true

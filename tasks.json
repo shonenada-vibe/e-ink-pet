@@ -267,7 +267,7 @@
       "Render all options as pixel-style text with toggle indicators",
       "Tapping back returns to main screen"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "019-notification-system",

@@ -84,6 +84,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         save()
     }
 
+    fun renamePet(name: String) {
+        _pet.value?.let {
+            _pet.value = it.copy(name = name)
+            save()
+        }
+    }
+
     fun savePet() {
         save()
     }

@@ -1,6 +1,8 @@
 package com.shonenada.pet.view
 
+import android.app.AlertDialog
 import android.os.Bundle
+import android.widget.EditText
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
 import com.shonenada.pet.R
@@ -73,6 +75,45 @@ class MainActivity : AppCompatActivity() {
             viewModel.startNewGame()
             gameView.setScreen(GameScreen.MAIN)
         }
+
+        // Handle settings actions
+        gameView.onSettingsAction = { action ->
+            when (action) {
+                SettingsAction.EDIT_NAME -> showEditNameDialog()
+                SettingsAction.RESET_GAME -> showResetConfirmation()
+                else -> {}
+            }
+        }
+    }
+
+    private fun showEditNameDialog() {
+        val input = EditText(this).apply {
+            setText(viewModel.pet.value?.name ?: "Pet")
+            selectAll()
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Pet Name")
+            .setView(input)
+            .setPositiveButton("OK") { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isNotEmpty()) {
+                    viewModel.renamePet(name)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showResetConfirmation() {
+        AlertDialog.Builder(this)
+            .setTitle("Reset Game")
+            .setMessage("Start a new game? Your current pet will be lost.")
+            .setPositiveButton("Reset") { _, _ ->
+                viewModel.startNewGame()
+                gameView.setScreen(GameScreen.MAIN)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     override fun onResume() {
