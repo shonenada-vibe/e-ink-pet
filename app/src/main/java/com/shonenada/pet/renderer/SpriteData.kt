@@ -326,6 +326,9 @@ object SpriteData {
         "............"
     )
 
+    // --- Title logo (the ADULT pet sprite is used as the title logo) ---
+    // We reuse the ADULT sprite for the title screen logo
+
     /** Get the pet sprite for a given stage */
     fun getPetSprite(stage: com.shonenada.pet.model.PetStage): Array<BooleanArray> {
         return when (stage) {

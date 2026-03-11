@@ -132,16 +132,44 @@ class PetGameView @JvmOverloads constructor(
         super.onDraw(canvas)
         renderer.clearScreen(canvas)
 
-        val pet = this.pet ?: return
-
         when (currentScreen) {
-            GameScreen.MAIN -> drawMainScreen(canvas, pet)
-            GameScreen.FEED_SELECT -> drawFeedScreen(canvas)
-            GameScreen.STATUS -> drawStatusScreen(canvas, pet)
-            GameScreen.DEATH -> drawDeathScreen(canvas, pet)
-            GameScreen.PLAYING -> drawPlayScreen(canvas, pet)
-            GameScreen.SETTINGS -> drawSettingsScreen(canvas, pet)
+            GameScreen.TITLE -> drawTitleScreen(canvas)
+            else -> {
+                val pet = this.pet ?: return
+                when (currentScreen) {
+                    GameScreen.MAIN -> drawMainScreen(canvas, pet)
+                    GameScreen.FEED_SELECT -> drawFeedScreen(canvas)
+                    GameScreen.STATUS -> drawStatusScreen(canvas, pet)
+                    GameScreen.DEATH -> drawDeathScreen(canvas, pet)
+                    GameScreen.PLAYING -> drawPlayScreen(canvas, pet)
+                    GameScreen.SETTINGS -> drawSettingsScreen(canvas, pet)
+                    else -> {}
+                }
+            }
         }
+    }
+
+    private fun drawTitleScreen(canvas: Canvas) {
+        // Draw the pet mascot sprite centered
+        val sprite = SpriteData.ADULT
+        val spriteScale = pixelSize * 2
+        val spriteWidth = sprite[0].size * spriteScale
+        val spriteHeight = sprite.size * spriteScale
+        val spriteX = (width - spriteWidth) / 2f
+        val spriteY = height * 0.2f
+        renderer.drawSprite(canvas, sprite, spriteX, spriteY, spriteScale)
+
+        // Draw title text
+        val titleSize = pixelSize * 4.5f
+        val titleText = "DIGITAL PET"
+        val titleWidth = titleText.length * titleSize * 0.6f
+        renderer.drawText(canvas, titleText, (width - titleWidth) / 2f, spriteY + spriteHeight + pixelSize * 12, titleSize)
+
+        // Draw tap prompt
+        val promptSize = pixelSize * 2.5f
+        val promptText = "TAP TO START"
+        val promptWidth = promptText.length * promptSize * 0.6f
+        renderer.drawText(canvas, promptText, (width - promptWidth) / 2f, height * 0.75f, promptSize)
     }
 
     private fun drawMainScreen(canvas: Canvas, pet: Pet) {
@@ -449,6 +477,7 @@ class PetGameView @JvmOverloads constructor(
         if (event.action != MotionEvent.ACTION_UP) return true
 
         when (currentScreen) {
+            GameScreen.TITLE -> setScreen(GameScreen.MAIN)
             GameScreen.MAIN -> handleMainTouch(event)
             GameScreen.FEED_SELECT -> handleFeedTouch(event)
             GameScreen.STATUS -> setScreen(GameScreen.MAIN)

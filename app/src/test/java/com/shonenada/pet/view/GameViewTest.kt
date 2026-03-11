@@ -8,7 +8,8 @@ class GameViewTest {
     @Test
     fun `GameScreen has all required screens`() {
         val screens = GameScreen.entries
-        assertEquals(6, screens.size)
+        assertEquals(7, screens.size)
+        assertTrue(screens.contains(GameScreen.TITLE))
         assertTrue(screens.contains(GameScreen.MAIN))
         assertTrue(screens.contains(GameScreen.FEED_SELECT))
         assertTrue(screens.contains(GameScreen.STATUS))

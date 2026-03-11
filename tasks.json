@@ -296,6 +296,6 @@
       "Handle edge cases: screen rotation (lock to portrait), back button behavior",
       "Verify full game flow: install -> title -> new egg -> grow -> feed/play/clean -> evolve"
     ],
-    "passes": false
+    "passes": true
   }
 ]

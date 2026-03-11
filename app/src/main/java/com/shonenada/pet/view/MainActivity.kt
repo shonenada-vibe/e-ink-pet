@@ -3,6 +3,7 @@ package com.shonenada.pet.view
 import android.app.AlertDialog
 import android.os.Bundle
 import android.widget.EditText
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -26,6 +27,14 @@ class MainActivity : AppCompatActivity() {
         gameView = findViewById(R.id.petGameView)
         viewModel = ViewModelProvider(this)[GameViewModel::class.java]
 
+        // Show title screen on first launch
+        val prefs = getSharedPreferences("digital_pet_settings", MODE_PRIVATE)
+        val isFirstLaunch = !prefs.getBoolean("has_launched_before", false)
+        if (isFirstLaunch) {
+            gameView.setScreen(GameScreen.TITLE)
+            prefs.edit().putBoolean("has_launched_before", true).apply()
+        }
+
         // Observe pet state changes
         viewModel.pet.observe(this) { pet ->
             val screen = if (pet.mood == PetMood.DEAD) {
@@ -35,6 +44,23 @@ class MainActivity : AppCompatActivity() {
             }
             gameView.setState(pet, screen)
         }
+
+        // Handle back button: return to main screen from sub-screens
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when (gameView.currentScreen()) {
+                    GameScreen.FEED_SELECT,
+                    GameScreen.STATUS,
+                    GameScreen.PLAYING,
+                    GameScreen.SETTINGS -> gameView.setScreen(GameScreen.MAIN)
+                    GameScreen.TITLE -> gameView.setScreen(GameScreen.MAIN)
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        })
 
         // Handle menu actions
         gameView.onMenuAction = { action ->
