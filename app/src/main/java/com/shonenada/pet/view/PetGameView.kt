@@ -236,6 +236,7 @@ class PetGameView @JvmOverloads constructor(
 
     private fun drawMainScreen(canvas: Canvas, pet: Pet) {
         drawStatusBar(canvas, pet)
+        drawCoinCounter(canvas, pet)
 
         val frame = currentAnimationFrame(pet)
         val spriteWidth = frame.sprite[0].size * pixelSize
@@ -308,7 +309,7 @@ class PetGameView @JvmOverloads constructor(
     }
 
     private fun drawStatusBar(canvas: Canvas, pet: Pet) {
-        val barY = padTop + pixelSize * 2
+        val barY = padTop + pixelSize * 7
         val barHeight = pixelSize * 3
         val colWidth = contentWidth / 4f
         val barWidth = colWidth - pixelSize * 2
@@ -326,6 +327,26 @@ class PetGameView @JvmOverloads constructor(
                 gap = pixelSize * 0.5f
             )
         }
+    }
+
+    private fun drawCoinCounter(canvas: Canvas, pet: Pet) {
+        val iconPixelSize = pixelSize * 0.8f
+        val iconWidth = SpriteData.COIN[0].size * iconPixelSize
+        val gap = pixelSize
+        val textSize = pixelSize * 2.4f
+        val coinText = pet.coins.toString()
+        val textWidth = coinText.length * textSize * 0.6f
+        val x = width - padRight - iconWidth - gap - textWidth
+        val y = padTop + pixelSize * 1.5f
+
+        renderer.drawSprite(canvas, SpriteData.COIN, x, y, iconPixelSize)
+        renderer.drawText(
+            canvas,
+            coinText,
+            x + iconWidth + gap,
+            y + iconWidth - pixelSize * 0.5f,
+            textSize
+        )
     }
 
     private fun drawMenuBar(canvas: Canvas) {

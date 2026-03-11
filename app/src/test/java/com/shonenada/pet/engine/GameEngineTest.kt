@@ -12,6 +12,7 @@ class GameEngineTest {
         assertEquals("Tama", pet.name)
         assertEquals(PetStage.EGG, pet.stage)
         assertEquals(PetMood.NORMAL, pet.mood)
+        assertEquals(0L, pet.coins)
         assertEquals(50, pet.stats.hunger)
         assertEquals(50, pet.stats.happiness)
         assertEquals(100, pet.stats.cleanliness)
@@ -24,6 +25,7 @@ class GameEngineTest {
         val fed = GameEngine.feed(pet, FoodItem.RICE)
         assertEquals(80, fed.stats.hunger)  // 50 + 30
         assertEquals(55, fed.stats.happiness) // 50 + 5
+        assertEquals(5L, fed.coins)
     }
 
     @Test
@@ -46,6 +48,7 @@ class GameEngineTest {
         val played = GameEngine.play(pet)
         assertEquals(70, played.stats.happiness) // 50 + 20
         assertEquals(90, played.stats.energy)    // 100 - 10
+        assertEquals(10L, played.coins)
     }
 
     @Test
@@ -55,6 +58,7 @@ class GameEngineTest {
         )
         val cleaned = GameEngine.clean(pet)
         assertEquals(100, cleaned.stats.cleanliness)
+        assertEquals(0L, cleaned.coins)
     }
 
     @Test
@@ -81,6 +85,7 @@ class GameEngineTest {
         val cured = GameEngine.giveMedicine(pet)
         assertEquals(PetMood.NORMAL, cured.mood)
         assertNull(cured.sickSince)
+        assertEquals(20L, cured.coins)
     }
 
     @Test
@@ -161,16 +166,18 @@ class GameEngineTest {
 
     @Test
     fun `clean does nothing when dead`() {
-        val pet = GameEngine.createNewPet().copy(mood = PetMood.DEAD)
+        val pet = GameEngine.createNewPet().copy(mood = PetMood.DEAD, coins = 12L)
         val cleaned = GameEngine.clean(pet)
         assertEquals(pet.stats, cleaned.stats)
+        assertEquals(12L, cleaned.coins)
     }
 
     @Test
     fun `clean does nothing when sleeping`() {
-        val pet = GameEngine.createNewPet().copy(mood = PetMood.SLEEPING)
+        val pet = GameEngine.createNewPet().copy(mood = PetMood.SLEEPING, coins = 8L)
         val cleaned = GameEngine.clean(pet)
         assertEquals(pet.stats, cleaned.stats)
+        assertEquals(8L, cleaned.coins)
     }
 
     @Test
@@ -189,9 +196,10 @@ class GameEngineTest {
 
     @Test
     fun `giveMedicine does nothing when not sick`() {
-        val pet = GameEngine.createNewPet().copy(stage = PetStage.BABY, mood = PetMood.NORMAL)
+        val pet = GameEngine.createNewPet().copy(stage = PetStage.BABY, mood = PetMood.NORMAL, coins = 4L)
         val result = GameEngine.giveMedicine(pet)
         assertEquals(PetMood.NORMAL, result.mood)
+        assertEquals(4L, result.coins)
     }
 
     @Test
@@ -210,10 +218,12 @@ class GameEngineTest {
             stage = PetStage.BABY,
             mood = PetMood.SLEEPING,
             stats = PetStats(hunger = 80, happiness = 80, cleanliness = 80, energy = 50),
+            birthTime = now - 3 * 60 * 60 * 1000,
             lastUpdateTime = now - 2 * 60 * 60 * 1000 // 2 hours ago
         )
         val updated = GameEngine.update(pet, now)
         assertTrue(updated.stats.energy > 50) // energy should recover
+        assertEquals(120L, updated.coins)
     }
 
     @Test
@@ -420,6 +430,7 @@ class GameEngineTest {
         val cured = GameEngine.giveMedicine(pet)
         assertEquals(PetMood.NORMAL, cured.mood)
         assertNull(cured.sickSince)
+        assertEquals(20L, cured.coins)
     }
 
     @Test
@@ -445,5 +456,88 @@ class GameEngineTest {
         val updated = GameEngine.update(pet, now)
         assertEquals(PetMood.SICK, updated.mood)
         assertEquals(originalSickTime, updated.sickSince)
+    }
+
+    @Test
+    fun `stage multipliers match task definition`() {
+        assertEquals(0.0, GameEngine.stageCoinMultiplier(PetStage.EGG), 0.0)
+        assertEquals(1.0, GameEngine.stageCoinMultiplier(PetStage.BABY), 0.0)
+        assertEquals(1.5, GameEngine.stageCoinMultiplier(PetStage.CHILD), 0.0)
+        assertEquals(2.0, GameEngine.stageCoinMultiplier(PetStage.TEEN), 0.0)
+        assertEquals(3.0, GameEngine.stageCoinMultiplier(PetStage.ADULT), 0.0)
+        assertEquals(5.0, GameEngine.stageCoinMultiplier(PetStage.ELDER), 0.0)
+    }
+
+    @Test
+    fun `action coin rewards apply stage multiplier`() {
+        val child = GameEngine.createNewPet().copy(stage = PetStage.CHILD)
+        val adult = GameEngine.createNewPet().copy(stage = PetStage.ADULT)
+        val elderSick = GameEngine.createNewPet().copy(stage = PetStage.ELDER, mood = PetMood.SICK, sickSince = 1L)
+
+        assertEquals(7L, GameEngine.feed(child, FoodItem.RICE).coins)
+        assertEquals(30L, GameEngine.play(adult).coins)
+        assertEquals(100L, GameEngine.giveMedicine(elderSick).coins)
+    }
+
+    @Test
+    fun `passive coins accumulate per minute while alive`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.BABY,
+            mood = PetMood.NORMAL,
+            birthTime = now - 2 * 60 * 60 * 1000L,
+            lastUpdateTime = now - 10 * 60 * 1000L
+        )
+
+        val updated = GameEngine.update(pet, now)
+        assertEquals(10L, updated.coins)
+    }
+
+    @Test
+    fun `passive coins use stage specific multiplier`() {
+        val now = System.currentTimeMillis()
+        val pet = GameEngine.createNewPet().copy(
+            stage = PetStage.ADULT,
+            birthTime = now - 10 * 24 * 60 * 60 * 1000L,
+            lastUpdateTime = now - 5 * 60 * 1000L
+        )
+
+        val updated = GameEngine.update(pet, now)
+        assertEquals(15L, updated.coins)
+    }
+
+    @Test
+    fun `passive coins honor stage changes across elapsed time`() {
+        val birthTime = 0L
+        val pet = Pet(
+            stage = PetStage.BABY,
+            birthTime = birthTime,
+            lastUpdateTime = birthTime + 23 * 60 * 60 * 1000L,
+            coins = 0L
+        )
+
+        val currentTime = birthTime + 25 * 60 * 60 * 1000L
+        val passiveCoins = GameEngine.calculatePassiveCoins(pet, currentTime)
+
+        // 1 hour as BABY => 60, 1 hour as CHILD => floor(60 * 1.5) = 90
+        assertEquals(150L, passiveCoins)
+    }
+
+    @Test
+    fun `passive coins do not accrue when sick or dead`() {
+        val now = System.currentTimeMillis()
+        val sickPet = GameEngine.createNewPet().copy(
+            stage = PetStage.BABY,
+            mood = PetMood.SICK,
+            lastUpdateTime = now - 60 * 60 * 1000L
+        )
+        val deadPet = GameEngine.createNewPet().copy(
+            stage = PetStage.ADULT,
+            mood = PetMood.DEAD,
+            lastUpdateTime = now - 60 * 60 * 1000L
+        )
+
+        assertEquals(0L, GameEngine.calculatePassiveCoins(sickPet, now))
+        assertEquals(0L, GameEngine.calculatePassiveCoins(deadPet, now))
     }
 }

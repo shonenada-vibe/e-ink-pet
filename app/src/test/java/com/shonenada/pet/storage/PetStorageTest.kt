@@ -27,6 +27,7 @@ class PetStorageTest {
             stage = PetStage.TEEN,
             mood = PetMood.HAPPY,
             stats = PetStats(hunger = 75, happiness = 60, cleanliness = 90, energy = 40),
+            coins = 321L,
             birthTime = 1000000L,
             lastUpdateTime = 2000000L,
             sickSince = null
@@ -43,6 +44,7 @@ class PetStorageTest {
             stage = PetStage.ADULT,
             mood = PetMood.SICK,
             stats = PetStats(hunger = 10, happiness = 20, cleanliness = 30, energy = 15),
+            coins = 999L,
             birthTime = 500000L,
             lastUpdateTime = 900000L,
             sickSince = 800000L
@@ -60,6 +62,7 @@ class PetStorageTest {
             stage = PetStage.ELDER,
             mood = PetMood.DEAD,
             stats = PetStats(hunger = 0, happiness = 0, cleanliness = 0, energy = 0),
+            coins = 12345L,
             birthTime = 100L,
             lastUpdateTime = 999999L,
             sickSince = 500L
@@ -73,13 +76,14 @@ class PetStorageTest {
     @Test
     fun `round-trip preserves all stat values`() {
         val stats = PetStats(hunger = 0, happiness = 100, cleanliness = 50, energy = 73)
-        val pet = Pet(stats = stats)
+        val pet = Pet(stats = stats, coins = 77L)
         val json = gson.toJson(pet)
         val restored = gson.fromJson(json, Pet::class.java)
         assertEquals(0, restored.stats.hunger)
         assertEquals(100, restored.stats.happiness)
         assertEquals(50, restored.stats.cleanliness)
         assertEquals(73, restored.stats.energy)
+        assertEquals(77L, restored.coins)
     }
 
     @Test
@@ -110,5 +114,24 @@ class PetStorageTest {
             null
         }
         assertNull(result)
+    }
+
+    @Test
+    fun `missing coins field defaults to zero during restore`() {
+        val legacyJson = """
+            {
+              "name":"Legacy",
+              "stage":"BABY",
+              "mood":"NORMAL",
+              "stats":{"hunger":50,"happiness":50,"cleanliness":100,"energy":100},
+              "birthTime":1000,
+              "lastUpdateTime":2000,
+              "sickSince":null
+            }
+        """.trimIndent()
+
+        val restored = gson.fromJson(legacyJson, Pet::class.java)
+        assertEquals(0L, restored.coins)
+        assertEquals("Legacy", restored.name)
     }
 }

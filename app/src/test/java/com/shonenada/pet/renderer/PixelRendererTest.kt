@@ -14,7 +14,7 @@ class PixelRendererTest {
             SpriteData.SICK_FACE, SpriteData.SLEEP_ZZZ,
             SpriteData.ICON_FEED, SpriteData.ICON_PLAY, SpriteData.ICON_CLEAN,
             SpriteData.ICON_SLEEP, SpriteData.ICON_STATUS, SpriteData.ICON_SETTINGS,
-            SpriteData.POOP, SpriteData.GRAVESTONE, SpriteData.MEDICINE
+            SpriteData.POOP, SpriteData.GRAVESTONE, SpriteData.MEDICINE, SpriteData.COIN
         )
         for (sprite in allSprites) {
             assertTrue("Sprite must have rows", sprite.isNotEmpty())

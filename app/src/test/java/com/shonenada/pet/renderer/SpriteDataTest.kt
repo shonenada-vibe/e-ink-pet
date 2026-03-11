@@ -25,7 +25,7 @@ class SpriteDataTest {
     fun `mood overlays are 8x8`() {
         val overlays = listOf(
             SpriteData.HAPPY_FACE, SpriteData.SAD_FACE,
-            SpriteData.SICK_FACE, SpriteData.SLEEP_ZZZ
+            SpriteData.SICK_FACE, SpriteData.SLEEP_ZZZ, SpriteData.COIN
         )
         for (overlay in overlays) {
             assertEquals(8, overlay.size)
@@ -81,7 +81,7 @@ class SpriteDataTest {
         val sprites = listOf(
             SpriteData.EGG, SpriteData.BABY, SpriteData.CHILD,
             SpriteData.TEEN, SpriteData.ADULT, SpriteData.ELDER,
-            SpriteData.POOP, SpriteData.GRAVESTONE
+            SpriteData.POOP, SpriteData.GRAVESTONE, SpriteData.COIN
         )
         for (sprite in sprites) {
             val hasBlack = sprite.any { row -> row.any { it } }

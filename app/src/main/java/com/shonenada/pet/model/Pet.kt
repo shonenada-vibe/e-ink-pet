@@ -5,6 +5,7 @@ data class Pet(
     val stage: PetStage = PetStage.EGG,
     val mood: PetMood = PetMood.NORMAL,
     val stats: PetStats = PetStats(),
+    val coins: Long = 0L,
     val birthTime: Long = System.currentTimeMillis(),
     val lastUpdateTime: Long = System.currentTimeMillis(),
     val sickSince: Long? = null

@@ -316,7 +316,7 @@
       "Recalculate passive coins on app resume based on elapsed time since last save",
       "Write unit tests for coin earning rates, multipliers, and persistence"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "022-app-icon-and-polish",

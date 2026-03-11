@@ -13,6 +13,13 @@ object GameEngine {
     // Energy recovery rate per hour while sleeping
     private const val ENERGY_RECOVERY_PER_HOUR = 20
 
+    // Coin rewards
+    private const val PASSIVE_COINS_PER_MINUTE = 1.0
+    private const val FEED_COINS = 5
+    private const val PLAY_COINS = 10
+    private const val CLEAN_COINS = 3
+    private const val MEDICINE_COINS = 20
+
     // Sickness threshold
     private const val SICK_THRESHOLD = 20
 
@@ -36,7 +43,11 @@ object GameEngine {
             hunger = (pet.stats.hunger + food.hungerRestore).coerceIn(0, 100),
             happiness = (pet.stats.happiness + food.happinessBonus).coerceIn(0, 100)
         )
-        return pet.copy(stats = newStats, lastUpdateTime = System.currentTimeMillis())
+        return pet.copy(
+            stats = newStats,
+            coins = applyActionReward(pet, FEED_COINS),
+            lastUpdateTime = System.currentTimeMillis()
+        )
     }
 
     fun play(pet: Pet, happinessBonus: Int = 20): Pet {
@@ -47,14 +58,22 @@ object GameEngine {
             happiness = (pet.stats.happiness + happinessBonus).coerceIn(0, 100),
             energy = (pet.stats.energy - 10).coerceIn(0, 100)
         )
-        return pet.copy(stats = newStats, lastUpdateTime = System.currentTimeMillis())
+        return pet.copy(
+            stats = newStats,
+            coins = applyActionReward(pet, PLAY_COINS),
+            lastUpdateTime = System.currentTimeMillis()
+        )
     }
 
     fun clean(pet: Pet): Pet {
         if (pet.mood == PetMood.DEAD || pet.mood == PetMood.SLEEPING) return pet
 
         val newStats = pet.stats.copy(cleanliness = 100)
-        return pet.copy(stats = newStats, lastUpdateTime = System.currentTimeMillis())
+        return pet.copy(
+            stats = newStats,
+            coins = applyActionReward(pet, CLEAN_COINS),
+            lastUpdateTime = System.currentTimeMillis()
+        )
     }
 
     fun sleep(pet: Pet): Pet {
@@ -78,6 +97,7 @@ object GameEngine {
 
         return pet.copy(
             mood = PetMood.NORMAL,
+            coins = applyActionReward(pet, MEDICINE_COINS),
             sickSince = null,
             lastUpdateTime = System.currentTimeMillis()
         )
@@ -124,6 +144,13 @@ object GameEngine {
 
         // Check death
         newPet = checkDeath(newPet, currentTime)
+
+        // Apply passive income after lifecycle changes so stage-based multipliers
+        // reflect the elapsed age window without depending on UI code.
+        val passiveCoins = calculatePassiveCoins(pet, currentTime)
+        if (passiveCoins > 0) {
+            newPet = newPet.copy(coins = newPet.coins + passiveCoins)
+        }
 
         // Update mood based on stats (if not sick/sleeping/dead)
         if (newPet.mood != PetMood.SICK && newPet.mood != PetMood.SLEEPING && newPet.mood != PetMood.DEAD) {
@@ -193,8 +220,49 @@ object GameEngine {
             stage = PetStage.EGG,
             mood = PetMood.NORMAL,
             stats = PetStats(),
+            coins = 0L,
             birthTime = now,
             lastUpdateTime = now
         )
+    }
+
+    fun stageCoinMultiplier(stage: PetStage): Double {
+        return when (stage) {
+            PetStage.EGG -> 0.0
+            PetStage.BABY -> 1.0
+            PetStage.CHILD -> 1.5
+            PetStage.TEEN -> 2.0
+            PetStage.ADULT -> 3.0
+            PetStage.ELDER -> 5.0
+        }
+    }
+
+    fun calculatePassiveCoins(pet: Pet, currentTime: Long = System.currentTimeMillis()): Long {
+        if (pet.mood == PetMood.DEAD || pet.mood == PetMood.SICK) return 0L
+        if (currentTime <= pet.lastUpdateTime) return 0L
+
+        val stageWindows = listOf(
+            PetStage.BABY to (pet.birthTime + EVOLUTION_THRESHOLDS.getValue(PetStage.EGG) to pet.birthTime + EVOLUTION_THRESHOLDS.getValue(PetStage.BABY)),
+            PetStage.CHILD to (pet.birthTime + EVOLUTION_THRESHOLDS.getValue(PetStage.BABY) to pet.birthTime + EVOLUTION_THRESHOLDS.getValue(PetStage.CHILD)),
+            PetStage.TEEN to (pet.birthTime + EVOLUTION_THRESHOLDS.getValue(PetStage.CHILD) to pet.birthTime + EVOLUTION_THRESHOLDS.getValue(PetStage.TEEN)),
+            PetStage.ADULT to (pet.birthTime + EVOLUTION_THRESHOLDS.getValue(PetStage.TEEN) to pet.birthTime + EVOLUTION_THRESHOLDS.getValue(PetStage.ADULT)),
+            PetStage.ELDER to (pet.birthTime + EVOLUTION_THRESHOLDS.getValue(PetStage.ADULT) to Long.MAX_VALUE)
+        )
+
+        return stageWindows.sumOf { (stage, window) ->
+            val overlapStart = maxOf(pet.lastUpdateTime, window.first)
+            val overlapEnd = minOf(currentTime, window.second)
+            if (overlapEnd <= overlapStart) {
+                0L
+            } else {
+                val elapsedMinutes = (overlapEnd - overlapStart) / (60.0 * 1000.0)
+                kotlin.math.floor(elapsedMinutes * PASSIVE_COINS_PER_MINUTE * stageCoinMultiplier(stage)).toLong()
+            }
+        }
+    }
+
+    private fun applyActionReward(pet: Pet, baseCoins: Int): Long {
+        val reward = kotlin.math.floor(baseCoins * stageCoinMultiplier(pet.stage)).toLong()
+        return pet.coins + reward
     }
 }
