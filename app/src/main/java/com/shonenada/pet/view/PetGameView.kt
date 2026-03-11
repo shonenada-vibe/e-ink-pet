@@ -10,6 +10,7 @@ import com.shonenada.pet.model.Pet
 import com.shonenada.pet.model.PetMood
 import com.shonenada.pet.renderer.PixelRenderer
 import com.shonenada.pet.renderer.SpriteData
+import com.shonenada.pet.util.EinkHelper
 
 /**
  * Custom View that renders the entire game using Canvas.
@@ -82,6 +83,11 @@ class PetGameView @JvmOverloads constructor(
     fun setScreen(screen: GameScreen) {
         this.currentScreen = screen
         invalidate()
+    }
+
+    /** Force a full e-ink screen refresh */
+    fun forceFullRefresh() {
+        EinkHelper.requestFullRefresh(this)
     }
 
     fun startPlayGame() {

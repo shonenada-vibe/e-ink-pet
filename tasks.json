@@ -252,7 +252,7 @@
       "Test that screen updates happen only on user interaction or state change",
       "Verify no background timers trigger continuous invalidate() calls"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "018-settings-screen",

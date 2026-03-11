@@ -3,6 +3,7 @@ package com.shonenada.pet.renderer
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 
 /**
  * Renders pixel art sprites onto an Android Canvas.
@@ -21,6 +22,19 @@ class PixelRenderer {
         color = Color.WHITE
         isAntiAlias = false
         style = Paint.Style.FILL
+    }
+
+    private val strokePaint = Paint().apply {
+        color = Color.BLACK
+        isAntiAlias = false
+        style = Paint.Style.STROKE
+        strokeWidth = 1f
+    }
+
+    private val textPaint = Paint().apply {
+        color = Color.BLACK
+        isAntiAlias = false
+        typeface = Typeface.MONOSPACE
     }
 
     /**
@@ -74,15 +88,8 @@ class PixelRenderer {
             val blockX = x + i * (blockWidth + gap)
             val paint = if (i < filledBlocks) blackPaint else whitePaint
 
-            // Draw block
             canvas.drawRect(blockX, y, blockX + blockWidth, y + blockHeight, paint)
-            // Draw border
-            canvas.drawRect(blockX, y, blockX + blockWidth, y + blockHeight, Paint().apply {
-                color = Color.BLACK
-                isAntiAlias = false
-                style = Paint.Style.STROKE
-                strokeWidth = 1f
-            })
+            canvas.drawRect(blockX, y, blockX + blockWidth, y + blockHeight, strokePaint)
         }
     }
 
@@ -91,12 +98,7 @@ class PixelRenderer {
      * For e-ink, we use a simple monospace approach.
      */
     fun drawText(canvas: Canvas, text: String, x: Float, y: Float, textSize: Float) {
-        val textPaint = Paint().apply {
-            color = Color.BLACK
-            isAntiAlias = false
-            this.textSize = textSize
-            typeface = android.graphics.Typeface.MONOSPACE
-        }
+        textPaint.textSize = textSize
         canvas.drawText(text, x, y, textPaint)
     }
 
