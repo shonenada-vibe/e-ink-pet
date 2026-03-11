@@ -28,10 +28,13 @@ class PetGameView @JvmOverloads constructor(
 
     private val renderer = PixelRenderer()
     private val animationController = AnimationController()
+    private val ambientLoopSteps = 6
+    private val ambientLoopDelayMs = 420L
 
     private var pet: Pet? = null
     private var currentScreen: GameScreen = GameScreen.MAIN
     private var animationRunnable: Runnable? = null
+    private var ambientAnimationRunnable: Runnable? = null
 
     fun currentScreen(): GameScreen = currentScreen
 
@@ -88,6 +91,7 @@ class PetGameView @JvmOverloads constructor(
         this.currentScreen = screen
         syncAmbientAnimation()
         invalidate()
+        scheduleAmbientPulse()
 
         if (previousPet != null &&
             previousPet.stage != pet.stage &&
@@ -103,6 +107,9 @@ class PetGameView @JvmOverloads constructor(
         this.currentScreen = screen
         if (screen == GameScreen.MAIN) {
             syncAmbientAnimation()
+            scheduleAmbientPulse()
+        } else {
+            cancelAmbientPulse()
         }
         invalidate()
     }
@@ -141,6 +148,7 @@ class PetGameView @JvmOverloads constructor(
     private fun playActionAnimation(action: PetAnimationAction, frameDelayMs: Long = 180L) {
         val pet = this.pet ?: return
         cancelPendingAnimation()
+        cancelAmbientPulse()
 
         animationController.startTransient(action)
         invalidate()
@@ -170,6 +178,8 @@ class PetGameView @JvmOverloads constructor(
             invalidate()
             if (animationController.isTransientActive() && state.action == action) {
                 scheduleNextAnimationFrame(action, frameDelayMs)
+            } else {
+                scheduleAmbientPulse()
             }
         }
         animationRunnable = runnable
@@ -181,6 +191,35 @@ class PetGameView @JvmOverloads constructor(
         animationRunnable = null
     }
 
+    private fun scheduleAmbientPulse(remainingSteps: Int = ambientLoopSteps) {
+        cancelAmbientPulse()
+        val pet = this.pet ?: return
+        if (currentScreen != GameScreen.MAIN || animationController.isTransientActive()) return
+
+        val ambientAction = AnimationController.ambientActionForPet(pet)
+        val frameCount = SpriteData.getAnimationFrames(pet.stage, ambientAction).size
+        if (frameCount <= 1 || remainingSteps <= 0) return
+
+        val runnable = Runnable {
+            ambientAnimationRunnable = null
+            val currentPet = this.pet ?: return@Runnable
+            if (currentScreen != GameScreen.MAIN || animationController.isTransientActive()) return@Runnable
+
+            val currentAmbientAction = AnimationController.ambientActionForPet(currentPet)
+            val currentFrameCount = SpriteData.getAnimationFrames(currentPet.stage, currentAmbientAction).size
+            animationController.syncAmbient(currentAmbientAction, currentFrameCount)
+            invalidate()
+            scheduleAmbientPulse(remainingSteps - 1)
+        }
+        ambientAnimationRunnable = runnable
+        postDelayed(runnable, ambientLoopDelayMs)
+    }
+
+    private fun cancelAmbientPulse() {
+        ambientAnimationRunnable?.let(::removeCallbacks)
+        ambientAnimationRunnable = null
+    }
+
     private fun currentAnimationFrame(pet: Pet): AnimatedPetFrame {
         val state = animationController.state()
         val frames = SpriteData.getAnimationFrames(pet.stage, state.action)
@@ -190,6 +229,7 @@ class PetGameView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         cancelPendingAnimation()
+        cancelAmbientPulse()
         super.onDetachedFromWindow()
     }
 
