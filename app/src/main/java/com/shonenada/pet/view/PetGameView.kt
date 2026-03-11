@@ -335,13 +335,21 @@ class PetGameView @JvmOverloads constructor(
     private fun drawDeathScreen(canvas: Canvas, pet: Pet) {
         val centerX = padLeft + (contentWidth - 16 * pixelSize) / 2f
         val centerY = padTop + contentHeight / 3f
+        val textX = padLeft + pixelSize * 6
 
         renderer.drawSprite(canvas, SpriteData.GRAVESTONE, centerX, centerY, pixelSize)
 
-        renderer.drawText(canvas, "REST IN PEACE", padLeft + contentWidth / 2f - pixelSize * 14, centerY + pixelSize * 20, pixelSize * 3)
-        renderer.drawText(canvas, pet.name, padLeft + contentWidth / 2f - pixelSize * 6, centerY + pixelSize * 25, pixelSize * 3)
+        renderer.drawText(canvas, "Your pet has passed away", textX, centerY + pixelSize * 20, pixelSize * 2.5f)
+        renderer.drawText(canvas, "Name: ${pet.name}", textX, centerY + pixelSize * 25, pixelSize * 2.5f)
+        renderer.drawText(canvas, "Stage: ${pet.stage.name}", textX, centerY + pixelSize * 29, pixelSize * 2.5f)
 
-        renderer.drawText(canvas, "TAP TO START NEW GAME", padLeft + contentWidth / 2f - pixelSize * 18, height - padBottom - pixelSize * 4, pixelSize * 2.5f)
+        val ageMs = System.currentTimeMillis() - pet.birthTime
+        val ageHours = ageMs / (1000 * 60 * 60)
+        val ageDays = ageHours / 24
+        val ageText = if (ageDays > 0) "${ageDays}d ${ageHours % 24}h" else "${ageHours}h"
+        renderer.drawText(canvas, "Age: $ageText", textX, centerY + pixelSize * 33, pixelSize * 2.5f)
+
+        renderer.drawText(canvas, "TAP TO START NEW GAME", textX, height - padBottom - pixelSize * 4, pixelSize * 2.5f)
     }
 
     private fun drawPlayScreen(canvas: Canvas, pet: Pet) {

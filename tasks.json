@@ -237,7 +237,7 @@
       "Tapping New Game resets all state and starts with a fresh egg",
       "Verify full lifecycle: egg -> death -> restart -> new egg"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "017-eink-optimization",
