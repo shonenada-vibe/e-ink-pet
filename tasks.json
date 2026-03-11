@@ -285,7 +285,41 @@
     "passes": true
   },
   {
-    "id": "020-app-icon-and-polish",
+    "id": "020-action-animations",
+    "category": "functional",
+    "description": "Add distinct multi-frame animations for each pet action",
+    "steps": [
+      "Define 2-3 frame sprite arrays for each action: idle (subtle body bob), eat (mouth open/close), play (jumping/bouncing), sleep (body rise/fall with ZZZ), bath (bubbles appearing/popping), rest (eyes half-closed, slow breathing)",
+      "Add additional action animations: happy (bouncing with sparkles), sick (wobbling with sweat drops), walk (left-right leg movement), evolve (flash/grow sequence)",
+      "Create an AnimationState data class holding current action, frame index, and frame timestamps",
+      "Implement AnimationController that cycles through frames on state change (not continuously — swap frame on each user interaction or timed event)",
+      "Integrate AnimationController into PetGameView so the correct frame is drawn based on current action",
+      "When an action is triggered (feed, play, clean, sleep, medicine), play the corresponding animation sequence (2-3 frame swaps with brief delays via postDelayed)",
+      "Return to idle animation after action animation completes",
+      "Ensure all animation frames are pure black and white with no anti-aliasing",
+      "Write unit tests for AnimationController frame cycling and action-to-animation mapping"
+    ],
+    "passes": true
+  },
+  {
+    "id": "021-coin-system",
+    "category": "functional",
+    "description": "Add a coin currency system that accumulates over time",
+    "steps": [
+      "Add a 'coins' field (Long) to the Pet data class, defaulting to 0",
+      "Implement passive coin earning: calculate coins gained based on elapsed real time (e.g., 1 coin per minute the pet is alive and not dead/sick)",
+      "Award bonus coins for actions: feeding (+5), playing (+10), cleaning (+3), curing sickness (+20)",
+      "Apply a coin multiplier based on pet stage (baby x1, child x1.5, teen x2, adult x3, elder x5)",
+      "Display coin count on the main game screen as pixel text (coin icon + number) in the top-right area",
+      "Define a pixel art coin sprite (small circular icon, 8x8 pixels)",
+      "Persist coins in PetStorage alongside other pet state",
+      "Recalculate passive coins on app resume based on elapsed time since last save",
+      "Write unit tests for coin earning rates, multipliers, and persistence"
+    ],
+    "passes": false
+  },
+  {
+    "id": "022-app-icon-and-polish",
     "category": "functional",
     "description": "Create app icon and final polish",
     "steps": [

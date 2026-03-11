@@ -5,9 +5,13 @@ import android.graphics.Canvas
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import com.shonenada.pet.animation.AnimationController
+import com.shonenada.pet.animation.AnimationTrigger
+import com.shonenada.pet.animation.PetAnimationAction
 import com.shonenada.pet.model.FoodItem
 import com.shonenada.pet.model.Pet
 import com.shonenada.pet.model.PetMood
+import com.shonenada.pet.renderer.AnimatedPetFrame
 import com.shonenada.pet.renderer.PixelRenderer
 import com.shonenada.pet.renderer.SpriteData
 import com.shonenada.pet.util.EinkHelper
@@ -23,12 +27,11 @@ class PetGameView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     private val renderer = PixelRenderer()
+    private val animationController = AnimationController()
 
     private var pet: Pet? = null
     private var currentScreen: GameScreen = GameScreen.MAIN
-    private var isEating: Boolean = false
-    private var showHappy: Boolean = false
-    private var showCleaning: Boolean = false
+    private var animationRunnable: Runnable? = null
 
     fun currentScreen(): GameScreen = currentScreen
 
@@ -67,7 +70,6 @@ class PetGameView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        // Reserve ~4% of each edge as safe padding for e-ink displays
         padLeft = w * 0.04f
         padTop = h * 0.03f
         padRight = w * 0.04f
@@ -81,13 +83,27 @@ class PetGameView @JvmOverloads constructor(
     }
 
     fun setState(pet: Pet, screen: GameScreen = currentScreen) {
+        val previousPet = this.pet
         this.pet = pet
         this.currentScreen = screen
-        invalidate() // Trigger redraw
+        syncAmbientAnimation()
+        invalidate()
+
+        if (previousPet != null &&
+            previousPet.stage != pet.stage &&
+            currentScreen == GameScreen.MAIN &&
+            pet.mood != PetMood.DEAD &&
+            !animationController.isTransientActive()
+        ) {
+            playActionAnimation(PetAnimationAction.EVOLVE)
+        }
     }
 
     fun setScreen(screen: GameScreen) {
         this.currentScreen = screen
+        if (screen == GameScreen.MAIN) {
+            syncAmbientAnimation()
+        }
         invalidate()
     }
 
@@ -96,7 +112,12 @@ class PetGameView @JvmOverloads constructor(
         EinkHelper.requestFullRefresh(this)
     }
 
+    fun playTriggeredAnimation(trigger: AnimationTrigger) {
+        playActionAnimation(AnimationController.actionForTrigger(trigger))
+    }
+
     fun startPlayGame() {
+        cancelPendingAnimation()
         playRound = 0
         playHits = 0
         nextBallPosition()
@@ -110,22 +131,66 @@ class PetGameView @JvmOverloads constructor(
         ballY = padTop + pixelSize * 10 + random.nextFloat() * (height * 0.5f)
     }
 
-    fun showCleaningAnimation() {
-        showCleaning = true
-        invalidate()
-        postDelayed({
-            showCleaning = false
-            invalidate()
-        }, 2000)
+    private fun syncAmbientAnimation() {
+        val pet = this.pet ?: return
+        val ambientAction = AnimationController.ambientActionForPet(pet)
+        val frameCount = SpriteData.getAnimationFrames(pet.stage, ambientAction).size
+        animationController.syncAmbient(ambientAction, frameCount)
     }
 
-    fun showEatingAnimation() {
-        isEating = true
+    private fun playActionAnimation(action: PetAnimationAction, frameDelayMs: Long = 180L) {
+        val pet = this.pet ?: return
+        cancelPendingAnimation()
+
+        animationController.startTransient(action)
         invalidate()
-        postDelayed({
-            isEating = false
+
+        val frameCount = SpriteData.getAnimationFrames(pet.stage, action).size
+        if (frameCount <= 1) {
+            animationController.finishTransient()
             invalidate()
-        }, 2000)
+            return
+        }
+
+        scheduleNextAnimationFrame(action, frameDelayMs)
+    }
+
+    private fun scheduleNextAnimationFrame(action: PetAnimationAction, frameDelayMs: Long) {
+        val runnable = Runnable {
+            animationRunnable = null
+            val pet = this.pet
+            val frameCount = pet?.let { SpriteData.getAnimationFrames(it.stage, action).size } ?: 0
+            if (frameCount <= 0) {
+                animationController.finishTransient()
+                invalidate()
+                return@Runnable
+            }
+
+            val state = animationController.advanceTransient(frameCount)
+            invalidate()
+            if (animationController.isTransientActive() && state.action == action) {
+                scheduleNextAnimationFrame(action, frameDelayMs)
+            }
+        }
+        animationRunnable = runnable
+        postDelayed(runnable, frameDelayMs)
+    }
+
+    private fun cancelPendingAnimation() {
+        animationRunnable?.let(::removeCallbacks)
+        animationRunnable = null
+    }
+
+    private fun currentAnimationFrame(pet: Pet): AnimatedPetFrame {
+        val state = animationController.state()
+        val frames = SpriteData.getAnimationFrames(pet.stage, state.action)
+        val safeIndex = if (frames.isEmpty()) 0 else state.frameIndex % frames.size
+        return frames.getOrElse(safeIndex) { AnimatedPetFrame(SpriteData.getPetSprite(pet.stage)) }
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelPendingAnimation()
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -143,14 +208,13 @@ class PetGameView @JvmOverloads constructor(
                     GameScreen.DEATH -> drawDeathScreen(canvas, pet)
                     GameScreen.PLAYING -> drawPlayScreen(canvas, pet)
                     GameScreen.SETTINGS -> drawSettingsScreen(canvas, pet)
-                    else -> {}
+                    else -> Unit
                 }
             }
         }
     }
 
     private fun drawTitleScreen(canvas: Canvas) {
-        // Draw the pet mascot sprite centered
         val sprite = SpriteData.ADULT
         val spriteScale = pixelSize * 2
         val spriteWidth = sprite[0].size * spriteScale
@@ -159,13 +223,11 @@ class PetGameView @JvmOverloads constructor(
         val spriteY = height * 0.2f
         renderer.drawSprite(canvas, sprite, spriteX, spriteY, spriteScale)
 
-        // Draw title text
         val titleSize = pixelSize * 4.5f
         val titleText = "DIGITAL PET"
         val titleWidth = titleText.length * titleSize * 0.6f
         renderer.drawText(canvas, titleText, (width - titleWidth) / 2f, spriteY + spriteHeight + pixelSize * 12, titleSize)
 
-        // Draw tap prompt
         val promptSize = pixelSize * 2.5f
         val promptText = "TAP TO START"
         val promptWidth = promptText.length * promptSize * 0.6f
@@ -173,54 +235,17 @@ class PetGameView @JvmOverloads constructor(
     }
 
     private fun drawMainScreen(canvas: Canvas, pet: Pet) {
-        // Draw status indicators at top
         drawStatusBar(canvas, pet)
 
-        // Draw pet sprite centered
-        val sprite = SpriteData.getPetSprite(pet.stage)
-        val spriteWidth = sprite[0].size * pixelSize
-        val spriteHeight = sprite.size * pixelSize
+        val frame = currentAnimationFrame(pet)
+        val spriteWidth = frame.sprite[0].size * pixelSize
+        val spriteHeight = frame.sprite.size * pixelSize
         val petX = (width - spriteWidth) / 2f
         val petY = (height - spriteHeight) / 2f - pixelSize * 4
-        renderer.drawSprite(canvas, sprite, petX, petY, pixelSize)
 
-        // Draw mood/action overlay
-        if (isEating) {
-            renderer.drawSprite(
-                canvas, SpriteData.EATING_OVERLAY,
-                petX + spriteWidth + pixelSize,
-                petY + spriteHeight - pixelSize * 8,
-                pixelSize
-            )
-        } else if (showHappy) {
-            renderer.drawSprite(
-                canvas, SpriteData.HAPPY_FACE,
-                petX + spriteWidth + pixelSize,
-                petY,
-                pixelSize
-            )
-        } else if (pet.mood == PetMood.SLEEPING) {
-            renderer.drawSprite(
-                canvas, SpriteData.SLEEP_ZZZ,
-                petX + spriteWidth + pixelSize,
-                petY - pixelSize * 4,
-                pixelSize
-            )
-        }
+        drawAnimatedPetFrame(canvas, frame, petX, petY)
 
-        // Draw cleaning bubbles or poop
-        if (showCleaning) {
-            // Show bubbles around pet
-            val bubblePositions = listOf(
-                petX - pixelSize * 6 to petY + pixelSize * 4,
-                petX + spriteWidth + pixelSize * 2 to petY + pixelSize * 2,
-                petX + pixelSize * 2 to petY + spriteHeight + pixelSize * 2
-            )
-            for ((bx, by) in bubblePositions) {
-                renderer.drawSprite(canvas, SpriteData.ICON_CLEAN, bx, by, pixelSize * 0.8f)
-            }
-        } else if (pet.stats.cleanliness < 50) {
-            // Draw poop at random positions around pet (seeded for stability)
+        if (animationController.state().action != PetAnimationAction.BATH && pet.stats.cleanliness < 50) {
             val poopCount = ((50 - pet.stats.cleanliness) / 15 + 1).coerceAtMost(3)
             val poopRandom = java.util.Random(pet.birthTime)
             for (i in 0 until poopCount) {
@@ -232,7 +257,6 @@ class PetGameView @JvmOverloads constructor(
             }
         }
 
-        // Draw sleep border pattern and wake prompt when sleeping
         if (pet.mood == PetMood.SLEEPING) {
             drawSleepBorder(canvas)
             renderer.drawText(
@@ -243,13 +267,24 @@ class PetGameView @JvmOverloads constructor(
             )
         }
 
-        // Draw menu bar at bottom
         drawMenuBar(canvas)
+    }
+
+    private fun drawAnimatedPetFrame(canvas: Canvas, frame: AnimatedPetFrame, x: Float, y: Float) {
+        renderer.drawSprite(canvas, frame.sprite, x, y, pixelSize)
+        for (overlay in frame.overlays) {
+            renderer.drawSprite(
+                canvas,
+                overlay.sprite,
+                x + overlay.offsetX * pixelSize,
+                y + overlay.offsetY * pixelSize,
+                pixelSize
+            )
+        }
     }
 
     private fun drawSleepBorder(canvas: Canvas) {
         val borderSize = pixelSize * 3
-        // Draw checkerboard border pattern (black/white only)
         var toggle = true
         var x = 0f
         while (x < width) {
@@ -349,7 +384,6 @@ class PetGameView @JvmOverloads constructor(
         val ageText = if (ageDays > 0) "${ageDays}d ${ageHours % 24}h" else "${ageHours}h"
         renderer.drawText(canvas, "Age: $ageText", leftX, startY + lineHeight * 4, pixelSize * 3)
 
-        // Stat bars
         val stats = listOf(
             "Hunger" to pet.stats.hunger,
             "Happiness" to pet.stats.happiness,
@@ -411,10 +445,8 @@ class PetGameView @JvmOverloads constructor(
             val y = settingsItemY(i)
             val leftX = padLeft + pixelSize * 4
 
-            // Draw option marker
             renderer.drawText(canvas, ">", leftX, y + pixelSize * 3, pixelSize * 3)
 
-            // Draw label and value
             when (action) {
                 SettingsAction.EDIT_NAME -> {
                     renderer.drawText(canvas, "$label: ${pet.name}", leftX + pixelSize * 4, y + pixelSize * 3, pixelSize * 2.5f)
@@ -460,11 +492,10 @@ class PetGameView @JvmOverloads constructor(
             padLeft + pixelSize * 4, padTop + pixelSize * 6, pixelSize * 3
         )
 
-        // Draw pet sprite on the left
-        val sprite = SpriteData.getPetSprite(pet.stage)
-        renderer.drawSprite(canvas, sprite, padLeft + pixelSize * 4, height / 2f, pixelSize)
+        val walkFrames = SpriteData.getAnimationFrames(pet.stage, PetAnimationAction.WALK)
+        val walkFrame = walkFrames[playRound.coerceIn(0, walkFrames.lastIndex)]
+        drawAnimatedPetFrame(canvas, walkFrame, padLeft + pixelSize * 4, height / 2f)
 
-        // Draw ball at current position
         renderer.drawSprite(canvas, SpriteData.ICON_PLAY, ballX, ballY, pixelSize * 1.5f)
 
         renderer.drawText(
@@ -490,7 +521,11 @@ class PetGameView @JvmOverloads constructor(
     }
 
     private fun handleMainTouch(event: MotionEvent) {
-        // Check if touch is in menu bar area
+        if (pet?.mood == PetMood.SLEEPING && event.y < menuY) {
+            onMenuAction?.invoke(MenuAction.SLEEP)
+            return
+        }
+
         if (event.y >= menuY) {
             val touchX = (event.x - padLeft).coerceAtLeast(0f)
             val index = (touchX / menuIconSize).toInt().coerceIn(0, 5)
@@ -501,13 +536,13 @@ class PetGameView @JvmOverloads constructor(
 
     private fun handlePlayTouch(event: MotionEvent) {
         val totalRounds = 3
-        val ballSpriteSize = pixelSize * 1.5f * 12 // ICON_PLAY is 12x12, scaled by 1.5
-        val hitMargin = pixelSize * 4 // generous tap target for e-ink
+        val ballSpriteSize = pixelSize * 1.5f * 12
+        val hitMargin = pixelSize * 4
 
         val hit = event.x >= ballX - hitMargin &&
-                event.x <= ballX + ballSpriteSize + hitMargin &&
-                event.y >= ballY - hitMargin &&
-                event.y <= ballY + ballSpriteSize + hitMargin
+            event.x <= ballX + ballSpriteSize + hitMargin &&
+            event.y >= ballY - hitMargin &&
+            event.y <= ballY + ballSpriteSize + hitMargin
 
         if (hit) {
             playHits++
@@ -515,24 +550,13 @@ class PetGameView @JvmOverloads constructor(
 
         playRound++
         if (playRound >= totalRounds) {
-            onPlayResult?.invoke(playHits, totalRounds)
-            isEating = false // reset any eating state
             currentScreen = GameScreen.MAIN
-            // Show happy face briefly after playing
-            showHappyOverlay()
+            onPlayResult?.invoke(playHits, totalRounds)
+            playTriggeredAnimation(AnimationTrigger.PLAY)
         } else {
             nextBallPosition()
-        }
-        invalidate()
-    }
-
-    private fun showHappyOverlay() {
-        showHappy = true
-        invalidate()
-        postDelayed({
-            showHappy = false
             invalidate()
-        }, 2000)
+        }
     }
 
     private fun handleFeedTouch(event: MotionEvent) {
@@ -545,7 +569,6 @@ class PetGameView @JvmOverloads constructor(
                 return
             }
         }
-        // Tapped outside — cancel
         setScreen(GameScreen.MAIN)
     }
 }

@@ -10,6 +10,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.shonenada.pet.R
+import com.shonenada.pet.animation.AnimationTrigger
 import com.shonenada.pet.model.PetMood
 import com.shonenada.pet.util.PetCheckWorker
 import com.shonenada.pet.viewmodel.GameViewModel
@@ -70,9 +71,9 @@ class MainActivity : AppCompatActivity() {
                     gameView.startPlayGame()
                 }
                 MenuAction.CLEAN -> {
-                    gameView.showCleaningAnimation()
                     viewModel.clean()
                     gameView.setScreen(GameScreen.MAIN)
+                    gameView.playTriggeredAnimation(AnimationTrigger.CLEAN)
                 }
                 MenuAction.SLEEP -> {
                     val pet = viewModel.pet.value
@@ -80,6 +81,7 @@ class MainActivity : AppCompatActivity() {
                         viewModel.wake()
                     } else {
                         viewModel.sleep()
+                        gameView.playTriggeredAnimation(AnimationTrigger.SLEEP)
                     }
                 }
                 MenuAction.STATUS -> gameView.setScreen(GameScreen.STATUS)
@@ -91,11 +93,11 @@ class MainActivity : AppCompatActivity() {
         gameView.onFoodSelected = { food ->
             viewModel.feed(food)
             gameView.setScreen(GameScreen.MAIN)
-            gameView.showEatingAnimation()
+            gameView.playTriggeredAnimation(AnimationTrigger.FEED)
         }
 
         // Handle play mini-game result
-        gameView.onPlayResult = { hits, rounds ->
+        gameView.onPlayResult = { hits, _ ->
             // More hits = more happiness: 10 per hit, 5 base for participating
             val bonus = 5 + hits * 10
             viewModel.play(bonus)

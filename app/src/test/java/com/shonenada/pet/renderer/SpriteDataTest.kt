@@ -1,5 +1,6 @@
 package com.shonenada.pet.renderer
 
+import com.shonenada.pet.animation.PetAnimationAction
 import com.shonenada.pet.model.PetStage
 import org.junit.Assert.*
 import org.junit.Test
@@ -67,12 +68,12 @@ class SpriteDataTest {
 
     @Test
     fun `getPetSprite returns correct sprite for each stage`() {
-        assertEquals(SpriteData.EGG, SpriteData.getPetSprite(PetStage.EGG))
-        assertEquals(SpriteData.BABY, SpriteData.getPetSprite(PetStage.BABY))
-        assertEquals(SpriteData.CHILD, SpriteData.getPetSprite(PetStage.CHILD))
-        assertEquals(SpriteData.TEEN, SpriteData.getPetSprite(PetStage.TEEN))
-        assertEquals(SpriteData.ADULT, SpriteData.getPetSprite(PetStage.ADULT))
-        assertEquals(SpriteData.ELDER, SpriteData.getPetSprite(PetStage.ELDER))
+        assertSame(SpriteData.EGG, SpriteData.getPetSprite(PetStage.EGG))
+        assertSame(SpriteData.BABY, SpriteData.getPetSprite(PetStage.BABY))
+        assertSame(SpriteData.CHILD, SpriteData.getPetSprite(PetStage.CHILD))
+        assertSame(SpriteData.TEEN, SpriteData.getPetSprite(PetStage.TEEN))
+        assertSame(SpriteData.ADULT, SpriteData.getPetSprite(PetStage.ADULT))
+        assertSame(SpriteData.ELDER, SpriteData.getPetSprite(PetStage.ELDER))
     }
 
     @Test
@@ -86,5 +87,27 @@ class SpriteDataTest {
             val hasBlack = sprite.any { row -> row.any { it } }
             assertTrue("Sprite should contain at least one black pixel", hasBlack)
         }
+    }
+
+    @Test
+    fun `all animation actions expose multi frame sequences`() {
+        for (action in PetAnimationAction.entries) {
+            val frames = SpriteData.getAnimationFrames(PetStage.ADULT, action)
+            assertTrue("Animation $action should have at least 2 frames", frames.size >= 2)
+            for (frame in frames) {
+                assertEquals(16, frame.sprite.size)
+                assertEquals(16, frame.sprite[0].size)
+            }
+        }
+    }
+
+    @Test
+    fun `animation overlays stay black and white`() {
+        val frame = SpriteData.getAnimationFrames(PetStage.ADULT, PetAnimationAction.SLEEP).first()
+        assertTrue(frame.overlays.isNotEmpty())
+        val hasBlackPixels = frame.overlays
+            .flatMap { it.sprite.asList() }
+            .any { row -> row.any { pixel -> pixel } }
+        assertTrue(hasBlackPixels)
     }
 }
