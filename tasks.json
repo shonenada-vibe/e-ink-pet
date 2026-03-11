@@ -282,7 +282,7 @@
       "Notifications respect the enable/disable setting",
       "Write unit test for notification threshold logic"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": "020-app-icon-and-polish",

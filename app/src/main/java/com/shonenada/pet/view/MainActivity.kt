@@ -5,9 +5,14 @@ import android.os.Bundle
 import android.widget.EditText
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import com.shonenada.pet.R
 import com.shonenada.pet.model.PetMood
+import com.shonenada.pet.util.PetCheckWorker
 import com.shonenada.pet.viewmodel.GameViewModel
+import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
 
@@ -84,6 +89,19 @@ class MainActivity : AppCompatActivity() {
                 else -> {}
             }
         }
+
+        // Schedule periodic pet check notifications
+        schedulePetCheckWork()
+    }
+
+    private fun schedulePetCheckWork() {
+        val request = PeriodicWorkRequestBuilder<PetCheckWorker>(2, TimeUnit.HOURS)
+            .build()
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            PetCheckWorker.WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
     }
 
     private fun showEditNameDialog() {

@@ -40,7 +40,9 @@ class PetGameView @JvmOverloads constructor(
     var onSettingsAction: ((SettingsAction) -> Unit)? = null
 
     // Settings state
-    private var notificationsEnabled: Boolean = true
+    private var notificationsEnabled: Boolean = context.getSharedPreferences(
+        "digital_pet_settings", Context.MODE_PRIVATE
+    ).getBoolean("notifications_enabled", true)
 
     // Play mini-game state
     private var playRound: Int = 0
@@ -410,6 +412,8 @@ class PetGameView @JvmOverloads constructor(
                     setScreen(GameScreen.MAIN)
                 } else if (action == SettingsAction.TOGGLE_NOTIFICATIONS) {
                     notificationsEnabled = !notificationsEnabled
+                    context.getSharedPreferences("digital_pet_settings", Context.MODE_PRIVATE)
+                        .edit().putBoolean("notifications_enabled", notificationsEnabled).apply()
                     invalidate()
                 } else if (action == SettingsAction.FORCE_REFRESH) {
                     forceFullRefresh()
